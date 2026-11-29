@@ -39,6 +39,23 @@ Platform All-in-One **Alight Motion Pro 3-Step Magic Link Generator**, **TikTok 
 
 ---
 
+## Profil Kreator — Elkunyuk's (Nyuk.)
+
+- **Gaya Tech & Santai:** `Elkunyuk's (Nyuk) | Ngoprek AI, automasi & tools mandiri. Update jalan terus, gas tipis-tipis.`
+- **Gaya Minimalis:** `Nyuk. — Builder of Jarvis | Code, AI & Visuals.`
+- **Gaya Slengean:** `Elkunyuk's | Keliatannya gabut, aslinya lagi nyiapin versi terbaru.`
+
+### About Me
+**Elkunyuk's (Nyuk)** adalah kreator independen dan pengoprek teknologi yang fokus membangun tools praktis berbasis automasi dan kecerdasan buatan—termasuk proyek **Jarvis By Elkunyuk's** yang terus berevolusi lewat iterasi cepat dari satu versi ke versi berikutnya hingga **seri v57**. Di luar urusan skrip Python, integrasi AI, dan eksperimen terminal seperti ASCII art, ia juga aktif mengulik editing visual dan berbagai proyek digital lepas. Prinsip kerjanya simpel: *bikin alat yang benar-benar kepakai, perbaiki cepat kalau ada celah, dan pastikan versi besok selalu lebih tajam dari hari ini.*
+
+### Ringkasan Karakter
+- **Alias:** Elkunyuk's / Nyuk.
+- **Fokus Utama:** Automasi desktop (Autoketik / Jarvis), integrasi AI cloud, dan eksperimen skrip Python.
+- **Sisi Kreatif:** Eksplorasi ASCII art terminal dan editing visual (Alight Motion preset).
+- **Gaya Kerja:** Cepat, iteratif, praktis, dan terbiasa bongkar pasang sampai beres.
+
+---
+
 ## Menjalankan Secara Lokal
 
 Cukup buka `index.html` di browser modern atau jalankan static server:
@@ -47,4 +64,4 @@ Cukup buka `index.html` di browser modern atau jalankan static server:
 npx serve .
 ```
 
-Dikembangkan oleh **Nyuk's ([@Dhani1141](https://github.com/Dhani1141))**.
+Dikembangkan oleh **Elkunyuk's / Nyuk. ([@Dhani1141](https://github.com/Dhani1141))**.

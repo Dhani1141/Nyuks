@@ -12,9 +12,17 @@
   const TIKWM_API_BASE = 'https://tikwm.com/api/';
   const COINGECKO_API = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,binancecoin&vs_currencies=usd&include_24hr_change=true';
 
+  const BIO_STYLES = {
+    tech: "Elkunyuk's (Nyuk) | Ngoprek AI, automasi & tools mandiri. Update jalan terus, gas tipis-tipis.",
+    minimal: 'Nyuk. — Builder of Jarvis | Code, AI & Visuals.',
+    slengean: "Elkunyuk's | Keliatannya gabut, aslinya lagi nyiapin versi terbaru.",
+  };
+
   const state = {
-    username: localStorage.getItem('nyuks_username') || 'NyuksEditor',
+    username: localStorage.getItem('nyuks_username') || "Elkunyuk's",
     currentPage: 'pageDashboard',
+    activeBioKey: 'tech',
+    perfLite: localStorage.getItem('nyuks_perf_lite') === 'true',
     genTab: 'am',
     amStep: 1,
     amCurrentEmail: '',
@@ -223,12 +231,30 @@
       if (window.gsap) {
         gsap.fromTo(
           target,
-          { opacity: 0, y: 18 },
-          { opacity: 1, y: 0, duration: 0.38, ease: 'power3.out' }
+          { opacity: 0, y: 14 },
+          { opacity: 1, y: 0, duration: 0.32, ease: 'power2.out' }
         );
       }
       if (window.NyuksAnimations && window.NyuksAnimations.refreshPageAnimations) {
         window.NyuksAnimations.refreshPageAnimations(target);
+      }
+    }
+
+    // Smart Video Pause/Resume so off-screen tabs cost 0% GPU/CPU
+    const homeVid = document.getElementById('homeNyukVideo');
+    const profVid = document.getElementById('profileNyukVideo');
+    if (homeVid) {
+      if (pageId === 'pageDashboard') homeVid.play().catch(() => {});
+      else {
+        homeVid.pause();
+        homeVid.muted = true;
+      }
+    }
+    if (profVid) {
+      if (pageId === 'pageAgents') profVid.play().catch(() => {});
+      else {
+        profVid.pause();
+        profVid.muted = true;
       }
     }
 
@@ -242,10 +268,66 @@
     });
 
     if (window.lenis) {
-      window.lenis.scrollTo(0, { duration: 0.6 });
+      window.lenis.scrollTo(0, { duration: 0.5 });
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  }
+
+  function switchBioStyle(styleKey) {
+    state.activeBioKey = BIO_STYLES[styleKey] ? styleKey : 'tech';
+    const display = document.getElementById('activeBioDisplay');
+    if (display) {
+      display.textContent = BIO_STYLES[state.activeBioKey];
+      if (window.gsap) {
+        gsap.fromTo(display, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.24 });
+      }
+    }
+    document.querySelectorAll('.bio-tab-btn').forEach((btn) => {
+      if (btn.getAttribute('data-biostyle') === state.activeBioKey) {
+        btn.classList.add('lg-droplet-active');
+      } else {
+        btn.classList.remove('lg-droplet-active');
+      }
+    });
+  }
+
+  function copyActiveBio() {
+    const text = BIO_STYLES[state.activeBioKey] || BIO_STYLES.tech;
+    navigator.clipboard.writeText(text).then(() => {
+      showToast('Bio Elkunyuk\'s berhasil disalin ke clipboard!', 'success');
+    });
+  }
+
+  function toggleProfileVideoSound(videoId, btnId) {
+    const vid = document.getElementById(videoId);
+    const btn = document.getElementById(btnId);
+    if (!vid) return;
+
+    vid.muted = !vid.muted;
+    if (!vid.muted) {
+      vid.play().catch(() => {});
+      showToast('Beat Audio Video Nyuk. dinyalakan!', 'success');
+    } else {
+      showToast('Audio Video Nyuk. di-mute.', 'info');
+    }
+
+    if (btn) {
+      btn.innerHTML = `<i data-lucide="${vid.muted ? 'volume-x' : 'volume-2'}" class="w-3.5 h-3.5 text-cyan-300"></i><span>${vid.muted ? 'Unmute Beat' : 'Mute Beat'}</span>`;
+      if (window.lucide) window.lucide.createIcons({ nodes: [btn] });
+    }
+  }
+
+  function togglePerfMode() {
+    state.perfLite = !state.perfLite;
+    document.body.classList.toggle('perf-lite', state.perfLite);
+    localStorage.setItem('nyuks_perf_lite', String(state.perfLite));
+    showToast(
+      state.perfLite
+        ? 'Mode 60FPS Lite Glass diaktifkan (Ultra Enteng)!'
+        : 'Mode Full Optical Liquid Glass diaktifkan!',
+      'success'
+    );
   }
 
   function openModal(modalId) {
@@ -360,8 +442,9 @@
     drawChart();
     window.addEventListener('resize', drawChart);
 
-    // Smooth ticker update every 900ms anchored around real CoinGecko BTC price
+    // Smooth ticker update every 1400ms (only draws when on Home tab to save CPU/GPU)
     setInterval(() => {
+      if (state.currentPage !== 'pageDashboard' || document.hidden) return;
       const last = state.btcHistory[state.btcHistory.length - 1] || state.btcBasePrice;
       const pullToAnchor = (state.btcBasePrice - last) * 0.15;
       const next = last + pullToAnchor + (Math.random() - 0.49) * 38;
@@ -373,7 +456,7 @@
         priceEl.textContent = '$' + next.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       }
       drawChart();
-    }, 900);
+    }, 1400);
   }
 
   async function fetchCryptoMarket(notify = false) {
@@ -1066,31 +1149,31 @@
 
     const agents = [
       {
-        name: "Nyuk's (Dhani1141)",
-        role: 'Lead Architect & Owner',
-        handle: '@Dhani1141',
+        name: "Elkunyuk's (Nyuk.)",
+        role: 'Creator & Lead Architect (@Dhani1141)',
+        handle: 'github.com/Dhani1141',
         link: 'https://github.com/Dhani1141',
         badge: 'FOUNDER',
-        desc: 'Arsitek utama Nyuk\'s AM Generator Pro — Liquid Glass Design System, GSAP Animation Engine, & Local Canvas Studio.',
+        desc: 'Kreator independen & pengoprek teknologi di balik ekosistem Jarvis v57, Autoketik Desktop, Python AI Cloud, & Nyuk\'s Liquid Glass Studio.',
         icon: 'crown',
       },
       {
-        name: 'Satria Cloud Worker',
-        role: 'AM Pro Verification Engine',
-        handle: 'satriam.workers.dev',
+        name: "Jarvis By Elkunyuk's (v57)",
+        role: 'Desktop Automation & AI Assistant',
+        handle: 'Evolusi Seri v1 → v57',
         link: 'https://github.com/Dhani1141',
-        badge: 'CORE API',
-        desc: 'penyedia infrastruktur 2-Step Magic Link Verification untuk aktivasi Alight Motion Pro.',
-        icon: 'cpu',
+        badge: 'FLAGSHIP AI',
+        desc: 'Proyek automasi desktop, Autoketik, dan asisten AI mandiri yang terus berevolusi lewat iterasi cepat hingga seri v57.',
+        icon: 'bot',
       },
       {
-        name: 'Liquid Glass Studio',
-        role: 'UI/UX Optical Engine',
-        handle: 'visionOS v11.0',
+        name: 'Visuals & Terminal Lab',
+        role: 'ASCII Art & Alight Motion Preset',
+        handle: 'Code • AI • Visuals',
         link: 'https://github.com/Dhani1141',
-        badge: 'DESIGN',
-        desc: 'Sistem komponen kaca 3D refraktif dengan SVG feDisplacementMap, Lenis Smooth Scroll, dan Lucide Vector Icons.',
-        icon: 'layers',
+        badge: 'CREATIVE',
+        desc: 'Eksplorasi kustomisasi ASCII art terminal, preset visual Alight Motion Pro 60FPS, dan tools kreatif berbasis HTML5 Canvas HD.',
+        icon: 'wand-2',
       },
     ];
 
@@ -1195,11 +1278,11 @@
     if (!bubble) return;
 
     const messages = [
-      "Selamat datang di Nyuk's Liquid Glass!",
-      'Gunakan +Alias Gmail Trick di AM Generator!',
-      '10 Tools Canvas HD jalan 0 detik tanpa delay!',
-      'BTC/USDT Chart terhubung live ke CoinGecko!',
-      'Klik ikon musik di atas untuk Ambient Synth!',
+      "Elkunyuk's (Nyuk.) • Builder of Jarvis v57",
+      "Keliatannya gabut, aslinya nyiapin versi terbaru!",
+      'Ngoprek AI, automasi & tools mandiri — gas tipis-tipis!',
+      '60FPS Optimized Liquid Glass Engine aktif!',
+      'Klik Unmute Beat di video Nyuk. untuk dengar musiknya!',
       'Geser bubble kaca ini ke mana saja!',
     ];
     let idx = 0;
@@ -1255,6 +1338,10 @@
      9. DASHBOARD BOOTSTRAP
      ------------------------------------------------------------------------ */
   function onDashboardReady() {
+    if (state.perfLite) {
+      document.body.classList.add('perf-lite');
+    }
+
     const heroUser = document.getElementById('heroUsername');
     if (heroUser) heroUser.textContent = state.username;
 
@@ -1293,6 +1380,10 @@
   window.NyuksApp = {
     showToast,
     switchPage,
+    switchBioStyle,
+    copyActiveBio,
+    toggleProfileVideoSound,
+    togglePerfMode,
     openModal,
     closeModal,
     logoutSession,

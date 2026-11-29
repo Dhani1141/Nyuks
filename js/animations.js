@@ -1,10 +1,10 @@
 /* ==========================================================================
-   NYUK'S AM GENERATOR PRO — GSAP + SCROLLTRIGGER + LENIS ENGINE (animations.js)
+   NYUK'S AM GENERATOR PRO — GSAP + SCROLLTRIGGER + LENIS ENGINE (60FPS OPTIMIZED)
    Implements:
    1. Lenis Smooth Scroll synced with GSAP ScrollTrigger
-   2. Word-by-word title reveal on scroll (.gsap-title)
+   2. Word-by-word title reveal on scroll (.gsap-title) without heavy CSS blur
    3. Staggered Liquid Glass card entrance (.gsap-card, .lg-surface)
-   4. Real-time cursor-tracked 3D specular dome reflection (--mx, --my)
+   4. Zero-reflow rAF cursor dome reflection on hovered card only (--mx, --my)
    ========================================================================== */
 
 (function () {
@@ -16,14 +16,14 @@
      1. LENIS SMOOTH SCROLL + GSAP TICKER SYNC
      ------------------------------------------------------------------------ */
   function initLenis() {
-    if (!window.Lenis) return;
+    if (!window.Lenis || lenisInstance) return;
 
     lenisInstance = new Lenis({
-      duration: 1.15,
+      duration: 1.05,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
-      wheelMultiplier: 0.95,
-      touchMultiplier: 1.8,
+      wheelMultiplier: 1.0,
+      touchMultiplier: 1.6,
     });
 
     window.lenis = lenisInstance;
@@ -46,7 +46,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     2. GSAP + SCROLLTRIGGER: WORD-BY-WORD TITLE REVEAL
+     2. GSAP + SCROLLTRIGGER: WORD-BY-WORD TITLE REVEAL (60FPS GPU COMPOSITED)
      ------------------------------------------------------------------------ */
   function splitAndAnimateTitles(scope = document) {
     if (!window.gsap) return;
@@ -69,22 +69,20 @@
         wordSpans,
         {
           opacity: 0,
-          y: 22,
-          rotateX: -35,
-          filter: 'blur(6px)',
+          y: 18,
+          scale: 0.94,
         },
         {
           opacity: 1,
           y: 0,
-          rotateX: 0,
-          filter: 'blur(0px)',
-          duration: 0.65,
-          stagger: 0.065,
+          scale: 1,
+          duration: 0.52,
+          stagger: 0.055,
           ease: 'back.out(1.5)',
           scrollTrigger: window.ScrollTrigger
             ? {
                 trigger: titleEl,
-                start: 'top 90%',
+                start: 'top 92%',
                 toggleActions: 'play none none none',
               }
             : undefined,
@@ -106,39 +104,43 @@
       cards,
       {
         opacity: 0,
-        y: 28,
-        scale: 0.96,
+        y: 22,
       },
       {
         opacity: 1,
         y: 0,
-        scale: 1,
-        duration: 0.6,
-        stagger: 0.075,
-        ease: 'power3.out',
+        duration: 0.48,
+        stagger: 0.055,
+        ease: 'power2.out',
         clearProps: 'transform',
       }
     );
   }
 
   /* ------------------------------------------------------------------------
-     4. INTERACTIVE LIQUID GLASS CURSOR DOME GLARE (--mx, --my)
+     4. ZERO-THRASHING CURSOR DOME GLARE (Single hovered card via rAF)
      ------------------------------------------------------------------------ */
   function initGlassCursorGlare() {
+    let rafPending = false;
+    let lastEvent = null;
+
     document.addEventListener(
       'pointermove',
       (e) => {
-        const surfaces = document.querySelectorAll('.lg-surface');
-        surfaces.forEach((card) => {
+        lastEvent = e;
+        if (rafPending) return;
+        rafPending = true;
+
+        requestAnimationFrame(() => {
+          rafPending = false;
+          if (!lastEvent || !lastEvent.target || typeof lastEvent.target.closest !== 'function') return;
+          const card = lastEvent.target.closest('.lg-surface');
+          if (!card) return;
+
           const rect = card.getBoundingClientRect();
-          if (
-            e.clientX >= rect.left - 120 &&
-            e.clientX <= rect.right + 120 &&
-            e.clientY >= rect.top - 120 &&
-            e.clientY <= rect.bottom + 120
-          ) {
-            const x = ((e.clientX - rect.left) / rect.width) * 100;
-            const y = ((e.clientY - rect.top) / rect.height) * 100;
+          if (rect.width > 0 && rect.height > 0) {
+            const x = ((lastEvent.clientX - rect.left) / rect.width) * 100;
+            const y = ((lastEvent.clientY - rect.top) / rect.height) * 100;
             card.style.setProperty('--mx', `${x.toFixed(1)}%`);
             card.style.setProperty('--my', `${y.toFixed(1)}%`);
           }

@@ -203,23 +203,24 @@
     <!-- Sticky Floating Liquid Glass Top Appbar -->
     <header class="sticky top-3 z-40 max-w-6xl mx-auto px-3 sm:px-6 pt-2">
       <div class="lg-appbar px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-3">
-        <!-- Left: Agents Trigger & Brand -->
+        <!-- Left: Elkunyuk's Profile Trigger & Brand -->
         <div class="flex items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onclick="window.NyuksApp.switchPage('pageAgents')"
-            class="lg-droplet w-10 h-10 rounded-full flex items-center justify-center text-cyan-200 relative"
-            title="Nyuk's Core Agents"
+            class="lg-droplet px-3 py-1.5 rounded-full flex items-center gap-2 text-cyan-200 relative"
+            title="Profil Kreator — Elkunyuk's (Nyuk.)"
           >
-            <i data-lucide="shield-half" class="w-5 h-5"></i>
-            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-slate-950 absolute -bottom-0.5 -right-0.5"></span>
+            <i data-lucide="sparkles" class="w-4 h-4 text-cyan-300"></i>
+            <span class="text-xs font-display font-bold text-white hidden xs:inline">Elkunyuk's</span>
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           </button>
           <div>
             <div class="flex items-center gap-2">
               <span class="font-display font-bold text-sm sm:text-base tracking-wide text-white">NYUK'S</span>
-              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full lg-droplet text-cyan-200">PRO v11</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full lg-droplet text-cyan-200">JARVIS v57</span>
             </div>
-            <p class="text-[11px] font-mono text-slate-300/75 hidden sm:block">LIQUID GLASS AM GENERATOR</p>
+            <p class="text-[11px] font-mono text-slate-300/75 hidden sm:block">BY ELKUNYUK'S • LIQUID GLASS</p>
           </div>
         </div>
 
@@ -227,14 +228,23 @@
         <div class="hidden md:flex items-center gap-3 px-4 py-1.5 rounded-full lg-droplet text-xs font-mono">
           <span class="flex items-center gap-1.5 text-emerald-300">
             <i data-lucide="radio" class="w-3.5 h-3.5 animate-pulse"></i>
-            <span>SATRIAM API: READY</span>
+            <span>60FPS TURBO GLASS</span>
           </span>
           <span class="text-white/25">|</span>
           <span id="topClockBadge" class="text-slate-200">--:--:-- WITA</span>
         </div>
 
         <!-- Right: Utility Droplet Buttons -->
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            id="topPerfBtn"
+            onclick="window.NyuksApp.togglePerfMode()"
+            class="lg-droplet w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-emerald-300"
+            title="Toggle 60FPS Lite Glass Mode"
+          >
+            <i data-lucide="gauge" class="w-4 h-4"></i>
+          </button>
           <button
             type="button"
             id="topAudioBtn"
@@ -308,6 +318,146 @@
               <i data-lucide="bell" class="w-3.5 h-3.5 text-cyan-300"></i>
               <span>Info</span>
             </button>
+          </div>
+        </div>
+
+        <!-- Row 0: CREATOR SPOTLIGHT — ELKUNYUK'S (NYUK.) WITH ECLIPSE VIDEO & BIO SWITCHER -->
+        <div class="gsap-card lg-surface lg-hero-glass p-5 sm:p-7">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+
+            <!-- Left 5 Cols: 3D Liquid Glass Eclipse Video Showcase (Nyuk.) -->
+            <div class="lg:col-span-5">
+              <div class="lg-video-frame aspect-video relative group">
+                <video
+                  id="homeNyukVideo"
+                  src="assets/nyuk-profile.mp4"
+                  autoplay
+                  loop
+                  muted
+                  playsinline
+                  class="w-full h-full object-cover"
+                ></video>
+
+                <!-- Top Overlay Glass Badge -->
+                <div class="absolute top-3 left-3 z-10 flex items-center gap-2">
+                  <span class="lg-droplet px-3 py-1 rounded-full text-[11px] font-mono text-white font-bold flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+                    <span>NYUK. — BUILDER OF JARVIS</span>
+                  </span>
+                </div>
+
+                <!-- Bottom Right Mute/Unmute Audio Droplet Button -->
+                <button
+                  type="button"
+                  id="btnHomeVideoSound"
+                  onclick="window.NyuksApp.toggleProfileVideoSound('homeNyukVideo', 'btnHomeVideoSound')"
+                  class="lg-droplet px-3 py-1.5 rounded-full text-xs font-mono text-white flex items-center gap-1.5 absolute bottom-3 right-3 z-10"
+                  title="Nyalakan / Matikan Beat Audio Video Nyuk."
+                >
+                  <i data-lucide="volume-x" class="w-3.5 h-3.5 text-cyan-300"></i>
+                  <span>Unmute Beat</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Right 7 Cols: Elkunyuk's Bio Switcher & Jarvis v57 Highlights -->
+            <div class="lg:col-span-7 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="lg-droplet px-3 py-1 rounded-full text-xs font-mono text-cyan-200 flex items-center gap-1.5">
+                    <i data-lucide="terminal" class="w-3.5 h-3.5 text-cyan-300"></i>
+                    <span>CREATOR PROFILE • ELKUNYUK'S</span>
+                  </span>
+                  <span class="lg-droplet px-3 py-1 rounded-full text-xs font-mono text-violet-200">
+                    JARVIS v57 SERIES
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onclick="window.NyuksApp.switchPage('pageAgents')"
+                  class="lg-droplet px-3.5 py-1.5 rounded-full text-xs font-semibold text-cyan-200 flex items-center gap-1.5"
+                >
+                  <span>Portofolio Lengkap</span>
+                  <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+
+              <div>
+                <h2 class="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                  Elkunyuk's <span class="text-cyan-300 font-mono text-xl">(Nyuk.)</span>
+                </h2>
+                <p class="text-xs text-slate-300/85 mt-0.5 font-mono">
+                  Automasi Desktop (Autoketik / Jarvis) • AI Cloud Integration • Python Scripts • ASCII Art &amp; AM Visuals
+                </p>
+              </div>
+
+              <!-- Interactive Bio Switcher Tabs (IG / TikTok / Discord / WA) -->
+              <div class="space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap gap-1.5" id="homeBioTabs">
+                    <button
+                      type="button"
+                      onclick="window.NyuksApp.switchBioStyle('tech')"
+                      data-biostyle="tech"
+                      class="bio-tab-btn lg-droplet lg-droplet-active px-3 py-1 rounded-full text-xs font-semibold text-white"
+                    >
+                      Tech &amp; Santai
+                    </button>
+                    <button
+                      type="button"
+                      onclick="window.NyuksApp.switchBioStyle('minimal')"
+                      data-biostyle="minimal"
+                      class="bio-tab-btn lg-droplet px-3 py-1 rounded-full text-xs font-semibold text-white"
+                    >
+                      Minimalis
+                    </button>
+                    <button
+                      type="button"
+                      onclick="window.NyuksApp.switchBioStyle('slengean')"
+                      data-biostyle="slengean"
+                      class="bio-tab-btn lg-droplet px-3 py-1 rounded-full text-xs font-semibold text-white"
+                    >
+                      Slengean
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onclick="window.NyuksApp.copyActiveBio()"
+                    class="lg-droplet px-3 py-1 rounded-full text-[11px] font-mono text-cyan-200 flex items-center gap-1"
+                  >
+                    <i data-lucide="copy" class="w-3 h-3"></i>
+                    <span>Copy Bio</span>
+                  </button>
+                </div>
+
+                <div class="lg-droplet rounded-2xl p-3.5 border border-cyan-300/30">
+                  <p id="activeBioDisplay" class="text-xs sm:text-sm font-medium text-white leading-relaxed">
+                    Elkunyuk's (Nyuk) | Ngoprek AI, automasi &amp; tools mandiri. Update jalan terus, gas tipis-tipis.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Quick Character Pills -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div class="lg-droplet rounded-xl px-3 py-2">
+                  <span class="text-[10px] font-mono text-slate-300/75 block">ALIAS</span>
+                  <span class="font-bold text-white">Elkunyuk's / Nyuk.</span>
+                </div>
+                <div class="lg-droplet rounded-xl px-3 py-2">
+                  <span class="text-[10px] font-mono text-slate-300/75 block">FLAGSHIP</span>
+                  <span class="font-bold text-cyan-200">Jarvis v57</span>
+                </div>
+                <div class="lg-droplet rounded-xl px-3 py-2">
+                  <span class="text-[10px] font-mono text-slate-300/75 block">CREATIVE</span>
+                  <span class="font-bold text-violet-200">ASCII &amp; AM Preset</span>
+                </div>
+                <div class="lg-droplet rounded-xl px-3 py-2">
+                  <span class="text-[10px] font-mono text-slate-300/75 block">WORKFLOW</span>
+                  <span class="font-bold text-emerald-300">Cepat &amp; Iteratif</span>
+                </div>
+              </div>
+            </div>
+
           </div>
         </div>
 
@@ -1612,17 +1762,17 @@
       </section>
 
       <!-- ====================================================================
-           PAGE 6: NYUK'S CORE AGENTS SHOWCASE
+           PAGE 6: PROFIL DIRI & PORTOFOLIO — ELKUNYUK'S (NYUK.)
            ==================================================================== -->
       <section id="pageAgents" class="app-page space-y-6">
-        <div class="flex items-center justify-between px-1">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-1">
           <div>
             <p class="text-xs font-mono uppercase tracking-[0.22em] text-cyan-300 mb-1 flex items-center gap-1.5">
-              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-              <span>NYUK'S.SYS / CORE ARCHITECTS</span>
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>CREATOR PORTFOLIO • BUILDER OF JARVIS v57</span>
             </p>
             <h2 class="gsap-title font-display text-2xl sm:text-4xl font-bold text-white">
-              Core Developers &amp; Agents
+              Profil Diri — Elkunyuk's (Nyuk.)
             </h2>
           </div>
           <button
@@ -1631,10 +1781,193 @@
             class="lg-droplet px-4 py-2 rounded-full text-xs font-semibold text-white flex items-center gap-1.5"
           >
             <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
-            <span>Dashboard</span>
+            <span>Kembali ke Dashboard</span>
           </button>
         </div>
 
+        <!-- Hero Profile Video & Full About Me Narrative -->
+        <div class="lg-surface lg-hero-glass p-6 sm:p-8">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+
+            <!-- Left 5 Cols: Cinema Eclipse Video Showcase -->
+            <div class="lg:col-span-5 space-y-3">
+              <div class="lg-video-frame aspect-video relative">
+                <video
+                  id="profileNyukVideo"
+                  src="assets/nyuk-profile.mp4"
+                  autoplay
+                  loop
+                  muted
+                  playsinline
+                  class="w-full h-full object-cover"
+                ></video>
+                <div class="absolute top-3 left-3 z-10">
+                  <span class="lg-droplet px-3 py-1 rounded-full text-[11px] font-mono font-bold text-white">
+                    NYUK. VISUAL SIGNATURE
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  id="btnProfileVideoSound"
+                  onclick="window.NyuksApp.toggleProfileVideoSound('profileNyukVideo', 'btnProfileVideoSound')"
+                  class="lg-droplet px-3.5 py-1.5 rounded-full text-xs font-mono text-white flex items-center gap-1.5 absolute bottom-3 right-3 z-10"
+                >
+                  <i data-lucide="volume-x" class="w-3.5 h-3.5 text-cyan-300"></i>
+                  <span>Unmute Beat</span>
+                </button>
+              </div>
+
+              <!-- ASCII Art Signature Terminal Window -->
+              <div class="lg-input p-3.5 rounded-2xl font-mono text-[10px] sm:text-[11px] text-cyan-300 leading-tight overflow-x-auto">
+                <div class="flex items-center justify-between text-slate-400 text-[10px] pb-1.5 mb-1.5 border-b border-white/10">
+                  <span>POWERSHELL // ELKUNYUKS TERMINAL</span>
+                  <span class="text-emerald-300">● JARVIS v57</span>
+                </div>
+<pre class="text-cyan-200 font-bold">███╗   ██╗██╗   ██╗██╗   ██╗██╗  ██╗
+████╗  ██║╚██╗ ██╔╝██║   ██║██║ ██╔╝  Elkunyuk's (Nyuk.)
+██╔██╗ ██║ ╚████╔╝ ██║   ██║█████╔╝   Builder of Jarvis v57
+██║╚██╗██║  ╚██╔╝  ██║   ██║██╔═██╗   Code • AI • Visuals
+██║ ╚████║   ██║   ╚██████╔╝██║  ██╗</pre>
+              </div>
+            </div>
+
+            <!-- Right 7 Cols: About Me / Portofolio Lengkap -->
+            <div class="lg:col-span-7 space-y-5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="lg-droplet px-3 py-1 rounded-full text-xs font-mono text-cyan-200 flex items-center gap-1.5">
+                  <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                  <span>ALIAS: ELKUNYUK'S / NYUK.</span>
+                </span>
+                <a
+                  href="https://github.com/Dhani1141"
+                  target="_blank"
+                  rel="noopener"
+                  class="lg-droplet px-3 py-1 rounded-full text-xs font-mono text-white hover:text-cyan-200 flex items-center gap-1.5"
+                >
+                  <i data-lucide="github" class="w-3.5 h-3.5 text-cyan-300"></i>
+                  <span>github.com/Dhani1141</span>
+                </a>
+              </div>
+
+              <div>
+                <h3 class="font-display text-2xl sm:text-3xl font-bold text-white mb-2">
+                  About Me — Kreator Independen &amp; Pengoprek Teknologi
+                </h3>
+                <p class="text-xs sm:text-sm text-slate-200/90 leading-relaxed">
+                  <span class="text-white font-bold">Elkunyuk's (Nyuk)</span> adalah kreator independen dan pengoprek teknologi yang fokus membangun tools praktis berbasis automasi dan kecerdasan buatan—termasuk proyek <span class="text-cyan-300 font-semibold">Jarvis By Elkunyuk's</span> yang terus berevolusi lewat iterasi cepat dari satu versi ke versi berikutnya hingga <span class="text-cyan-300 font-semibold">seri v57</span>.
+                </p>
+                <p class="text-xs sm:text-sm text-slate-200/90 leading-relaxed mt-3">
+                  Di luar urusan skrip Python, integrasi AI, dan eksperimen terminal seperti ASCII art, ia juga aktif mengulik editing visual dan berbagai proyek digital lepas. Prinsip kerjanya simpel: <span class="text-emerald-300 font-semibold">bikin alat yang benar-benar kepakai, perbaiki cepat kalau ada celah, dan pastikan versi besok selalu lebih tajam dari hari ini.</span>
+                </p>
+              </div>
+
+              <!-- 3 Bio Singkat Cards (IG / TikTok / Discord / WA) -->
+              <div class="space-y-2.5">
+                <span class="text-xs font-mono uppercase tracking-wider text-cyan-300 block">
+                  Koleksi Bio Singkat (IG / TikTok / Discord / WA) — Klik untuk Copy
+                </span>
+                <div class="grid grid-cols-1 gap-2.5">
+                  <div
+                    onclick="navigator.clipboard.writeText(&quot;Elkunyuk's (Nyuk) | Ngoprek AI, automasi & tools mandiri. Update jalan terus, gas tipis-tipis.&quot;); window.NyuksApp.showToast('Bio Gaya Tech & Santai disalin!', 'success');"
+                    class="lg-droplet rounded-2xl p-3.5 cursor-pointer flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <span class="text-[10px] font-mono text-cyan-300 uppercase block">Gaya Tech &amp; Santai</span>
+                      <p class="text-xs sm:text-sm font-semibold text-white">
+                        Elkunyuk's (Nyuk) | Ngoprek AI, automasi &amp; tools mandiri. Update jalan terus, gas tipis-tipis.
+                      </p>
+                    </div>
+                    <i data-lucide="copy" class="w-4 h-4 text-cyan-300 shrink-0"></i>
+                  </div>
+
+                  <div
+                    onclick="navigator.clipboard.writeText('Nyuk. — Builder of Jarvis | Code, AI & Visuals.'); window.NyuksApp.showToast('Bio Gaya Minimalis disalin!', 'success');"
+                    class="lg-droplet rounded-2xl p-3.5 cursor-pointer flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <span class="text-[10px] font-mono text-violet-300 uppercase block">Gaya Minimalis</span>
+                      <p class="text-xs sm:text-sm font-semibold text-white">
+                        Nyuk. — Builder of Jarvis | Code, AI &amp; Visuals.
+                      </p>
+                    </div>
+                    <i data-lucide="copy" class="w-4 h-4 text-violet-300 shrink-0"></i>
+                  </div>
+
+                  <div
+                    onclick="navigator.clipboard.writeText(&quot;Elkunyuk's | Keliatannya gabut, aslinya lagi nyiapin versi terbaru.&quot;); window.NyuksApp.showToast('Bio Gaya Slengean disalin!', 'success');"
+                    class="lg-droplet rounded-2xl p-3.5 cursor-pointer flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <span class="text-[10px] font-mono text-emerald-300 uppercase block">Gaya Slengean</span>
+                      <p class="text-xs sm:text-sm font-semibold text-white">
+                        Elkunyuk's | Keliatannya gabut, aslinya lagi nyiapin versi terbaru.
+                      </p>
+                    </div>
+                    <i data-lucide="copy" class="w-4 h-4 text-emerald-300 shrink-0"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Ringkasan Karakter (4 Bento Cards) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="lg-surface lg-surface-interactive p-5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="lg-droplet w-10 h-10 rounded-2xl flex items-center justify-center text-cyan-300">
+                <i data-lucide="fingerprint" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full lg-droplet text-cyan-200">IDENTITY</span>
+            </div>
+            <h4 class="font-display font-bold text-base text-white">Alias &amp; Persona</h4>
+            <p class="text-xs text-slate-200/85 leading-relaxed">
+              Dikenal dengan nama <span class="text-white font-semibold">Elkunyuk's</span> atau <span class="text-cyan-300 font-semibold">Nyuk.</span> — kreator mandiri di balik ekosistem Jarvis &amp; AM Generator Pro.
+            </p>
+          </div>
+
+          <div class="lg-surface lg-surface-interactive p-5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="lg-droplet w-10 h-10 rounded-2xl flex items-center justify-center text-violet-300">
+                <i data-lucide="bot" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full lg-droplet text-violet-200">CORE FOCUS</span>
+            </div>
+            <h4 class="font-display font-bold text-base text-white">Fokus Utama</h4>
+            <p class="text-xs text-slate-200/85 leading-relaxed">
+              Automasi desktop (<span class="text-white font-semibold">Autoketik / Jarvis hingga v57</span>), integrasi AI cloud, dan eksperimen skrip Python praktis.
+            </p>
+          </div>
+
+          <div class="lg-surface lg-surface-interactive p-5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="lg-droplet w-10 h-10 rounded-2xl flex items-center justify-center text-amber-300">
+                <i data-lucide="wand-2" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full lg-droplet text-amber-200">CREATIVE</span>
+            </div>
+            <h4 class="font-display font-bold text-base text-white">Sisi Kreatif</h4>
+            <p class="text-xs text-slate-200/85 leading-relaxed">
+              Eksplorasi <span class="text-white font-semibold">ASCII art terminal</span> kustom dan editing visual (<span class="text-cyan-300 font-semibold">Alight Motion preset</span> &amp; motion graphics).
+            </p>
+          </div>
+
+          <div class="lg-surface lg-surface-interactive p-5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="lg-droplet w-10 h-10 rounded-2xl flex items-center justify-center text-emerald-300">
+                <i data-lucide="zap" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full lg-droplet text-emerald-200">WORKFLOW</span>
+            </div>
+            <h4 class="font-display font-bold text-base text-white">Gaya Kerja</h4>
+            <p class="text-xs text-slate-200/85 leading-relaxed">
+              <span class="text-white font-semibold">Cepat, iteratif, praktis</span>, dan terbiasa bongkar pasang sampai beres. Versi besok harus selalu lebih tajam dari hari ini.
+            </p>
+          </div>
+        </div>
+
+        <!-- Core Ecosystem Cards -->
         <div id="agentsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-5">
           <!-- Populated by app.js -->
         </div>
@@ -1650,15 +1983,15 @@
         <i data-lucide="bot" class="w-4 h-4"></i>
       </div>
       <p id="aiBubbleText" class="text-xs font-medium text-white truncate">
-        Selamat datang di Nyuk's Liquid Glass!
+        Elkunyuk's (Nyuk.) • Builder of Jarvis v57
       </p>
     </div>
 
     <!-- ======================================================================
-         BOTTOM FLOATING LIQUID GLASS CAPSULE DOCK (5 TABS)
+         BOTTOM FLOATING LIQUID GLASS CAPSULE DOCK (6 TABS INCLUDING NYUK.)
          ====================================================================== -->
-    <nav class="fixed bottom-4 inset-x-0 z-50 flex justify-center px-4 pointer-events-none" aria-label="Primary Navigation">
-      <div class="lg-dock px-3 sm:px-5 py-2 flex items-center gap-1 sm:gap-3 pointer-events-auto">
+    <nav class="fixed bottom-4 inset-x-0 z-50 flex justify-center px-3 pointer-events-none" aria-label="Primary Navigation">
+      <div class="lg-dock px-2.5 sm:px-5 py-2 flex items-center gap-0.5 sm:gap-2.5 pointer-events-auto">
         <button type="button" data-nav="pageDashboard" onclick="window.NyuksApp.switchPage('pageDashboard')" class="dock-item active">
           <span class="dock-icon-orb">
             <i data-lucide="home" class="w-4 h-4"></i>
@@ -1688,6 +2021,12 @@
             <i data-lucide="tv" class="w-4 h-4"></i>
           </span>
           <span>Anime</span>
+        </button>
+        <button type="button" data-nav="pageAgents" onclick="window.NyuksApp.switchPage('pageAgents')" class="dock-item">
+          <span class="dock-icon-orb">
+            <i data-lucide="user-round" class="w-4 h-4"></i>
+          </span>
+          <span>Nyuk.</span>
         </button>
       </div>
     </nav>
