@@ -37,6 +37,7 @@
     tbFilterQuery: '',
     tbActiveSource: '',
     tbLastParsed: null,
+    tbMpegtsPlayer: null,
     btcBasePrice: 104850.0,
     btcChange24h: 2.45,
     btcHistory: [],
@@ -1194,6 +1195,7 @@
       rawSurl,
       pwd,
       canonicalUrl: `https://terabox.com/s/${shortCode}`,
+      appUrl: `https://terabox.app/s/${shortCode}`,
       mirrorUrl: `https://1024terabox.com/s/${shortCode}`,
       embedUrl: `https://www.terabox.com/sharing/embed?surl=${encodeURIComponent(rawSurl)}`,
     };
@@ -1207,9 +1209,28 @@
     return item;
   }
 
-  function normalizeTeraBoxPayload(payload, shareCtx = null) {
+  function normalizeTeraBoxPayload(payload, shareCtx = null, baseOrigin = '') {
     const result = [];
     if (!payload) return result;
+
+    const resolveTBUrl = (rawUrl) => {
+      if (typeof rawUrl !== 'string') return '';
+      const trimmed = rawUrl.trim();
+      if (!trimmed) return '';
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      if (trimmed.startsWith('/') && baseOrigin) {
+        return `${baseOrigin.replace(/\/$/, '')}${trimmed}`;
+      }
+      return '';
+    };
+
+    const findFuzzyProp = (obj, regex) => {
+      if (!obj || typeof obj !== 'object') return undefined;
+      for (const key of Object.keys(obj)) {
+        if (regex.test(key)) return obj[key];
+      }
+      return undefined;
+    };
 
     let ctx = shareCtx;
     if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
@@ -1225,14 +1246,25 @@
 
     const extractThumb = (node) => {
       if (!node || typeof node !== 'object') return '';
-      if (typeof node.thumb === 'string' && node.thumb) return node.thumb;
-      if (typeof node.thumbnail === 'string' && node.thumbnail) return node.thumbnail;
-      if (typeof node.cover === 'string' && node.cover) return node.cover;
-      if (typeof node.image === 'string' && node.image) return node.image;
-      if (node.thumbs && typeof node.thumbs === 'object') {
-        return node.thumbs.url3 || node.thumbs.url2 || node.thumbs.url1 || node.thumbs.icon || '';
+      const direct = node.thumb || node.thumbnail || node.cover || node.image;
+      if (typeof direct === 'string' && direct) return resolveTBUrl(direct);
+      const thumbsObj =
+        (node.thumbs && typeof node.thumbs === 'object' && node.thumbs) ||
+        findFuzzyProp(node, /Thumbnails$/i);
+      if (thumbsObj && typeof thumbsObj === 'object') {
+        const picked =
+          thumbsObj.url3 ||
+          thumbsObj.url2 ||
+          thumbsObj.url1 ||
+          thumbsObj.icon ||
+          thumbsObj['850x580'] ||
+          thumbsObj['360x270'] ||
+          thumbsObj['140x90'] ||
+          thumbsObj['60x60'] ||
+          '';
+        return resolveTBUrl(picked);
       }
-      if (typeof node.thumbs === 'string') return node.thumbs;
+      if (typeof node.thumbs === 'string') return resolveTBUrl(node.thumbs);
       return '';
     };
 
@@ -1252,12 +1284,17 @@
         });
       }
 
+      const fuzzyTitle = findFuzzyProp(node, /Title$/i);
+      const fuzzySize = findFuzzyProp(node, /Size$/i);
+      const fuzzyDirect = findFuzzyProp(node, /Direct Download Link$/i);
+
       const name = String(
         node.filename ||
           node.file_name ||
           node.server_filename ||
           node.fileName ||
           node.title ||
+          fuzzyTitle ||
           node.name ||
           'TeraBox_File'
       );
@@ -1290,11 +1327,10 @@
       }
 
       const qualities = [];
-      const addQuality = (label, url) => {
-        if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
-          if (!qualities.some((q) => q.url === url)) {
-            qualities.push({ label: String(label || 'Download'), url });
-          }
+      const addQuality = (label, rawUrl) => {
+        const resolved = resolveTBUrl(rawUrl);
+        if (resolved && !qualities.some((q) => q.url === resolved)) {
+          qualities.push({ label: String(label || 'Download'), url: resolved });
         }
       };
 
@@ -1302,39 +1338,54 @@
         Object.entries(node.resolutions).forEach(([label, u]) => addQuality(label, u));
       }
 
-      const fastUrl =
-        node.fast_download_link ||
-        node.fast_download ||
-        node.fastDownload ||
-        node.fast_link ||
-        node.downloadLink ||
-        node.download_link ||
-        '';
-      const directUrl =
-        node.dlink ||
-        node.downloadUrl ||
-        node.download_url ||
-        node.download ||
-        node.url ||
-        node.link ||
-        '';
-      const streamUrl = node.stream_url || node.streamUrl || node.stream || node.play || '';
+      const isTsStream = Boolean(node.is_ts_stream);
+      const streamSizeLabel = node.stream_size ? String(node.stream_size) : '';
 
-      addQuality('Fast Download', fastUrl);
-      addQuality('Direct HD', directUrl);
-      addQuality('Stream', streamUrl);
+      const fastUrl = resolveTBUrl(
+        node.download_url ||
+          node.fast_download_link ||
+          node.fast_download ||
+          node.fastDownload ||
+          node.fast_link ||
+          node.downloadLink ||
+          node.download_link ||
+          fuzzyDirect ||
+          ''
+      );
+      const directUrl = resolveTBUrl(
+        node.dlink ||
+          node.downloadUrl ||
+          node.download_url ||
+          node.download ||
+          node.url ||
+          node.link ||
+          fuzzyDirect ||
+          ''
+      );
+      const streamUrl = resolveTBUrl(node.stream_url || node.streamUrl || node.stream || node.play || '');
+
+      if (isTsStream && streamUrl) {
+        addQuality(`Stream Preview${streamSizeLabel ? ` (${streamSizeLabel})` : ' (TS)'}`, streamUrl);
+        addQuality('Fast Download', fastUrl || directUrl);
+      } else {
+        addQuality('Fast Download', fastUrl);
+        addQuality('Direct HD', directUrl);
+        addQuality('Stream', streamUrl);
+      }
 
       const primaryFast = fastUrl || (qualities[0] && qualities[0].url) || '';
       const primaryDirect = directUrl || primaryFast;
       const primaryStream = streamUrl || primaryFast || primaryDirect;
 
-      const rawSize = node.size ?? node.file_size ?? node.sizebytes ?? node.formattedSize ?? '';
-      const sizeBytes = parseByteEstimate(rawSize);
+      const rawSize = node.file_size ?? node.size ?? node.size_bytes ?? node.sizebytes ?? node.formattedSize ?? fuzzySize ?? '';
+      const sizeBytes = Number(node.size_bytes) || parseByteEstimate(rawSize);
       const sizeLabel = formatBytes(rawSize);
       const cls = classifyTBFile(name, node.category);
+      const fileType = node.is_video === true && cls.type === 'other' ? 'video' : cls.type;
+      const fileIcon = fileType === 'video' ? 'film' : cls.icon;
 
       const fsId = node.fs_id || node.fsId || node.fid || '';
-      if (!primaryFast && !primaryDirect && !fsId) return null;
+      if (!primaryFast && !primaryDirect && !primaryStream && !fsId) return null;
 
       return registerTBItem({
         isDir: false,
@@ -1344,15 +1395,17 @@
         sizeRaw: rawSize,
         sizeBytes,
         sizeLabel,
+        streamSizeLabel,
+        isTsStream,
         duration: node.duration || node.length || '',
-        qualityBadge: node.resolution || node.quality || cls.label,
+        qualityBadge: node.resolution || node.quality || (fileType === 'video' && cls.label === 'FILE' ? 'VIDEO' : cls.label),
         thumb: extractThumb(node),
         fastUrl: primaryFast,
         directUrl: primaryDirect,
         streamUrl: primaryStream,
         qualities,
-        fileType: cls.type,
-        icon: cls.icon,
+        fileType,
+        icon: fileIcon,
         colorClass: cls.colorClass,
         bgClass: cls.bgClass,
       });
@@ -1378,9 +1431,17 @@
           });
           if (result.length > 0) return result;
         } else if (val && typeof val === 'object') {
-          const nested = normalizeTeraBoxPayload(val, ctx);
+          const nested = normalizeTeraBoxPayload(val, ctx, baseOrigin);
           if (nested.length > 0) return nested;
         }
+      }
+      const extractedInfo = findFuzzyProp(candidate, /Extracted Info$/i);
+      if (Array.isArray(extractedInfo)) {
+        extractedInfo.forEach((n) => {
+          const item = normalizeSingleNode(n);
+          if (item) result.push(item);
+        });
+        if (result.length > 0) return result;
       }
       const single = normalizeSingleNode(candidate);
       if (single) result.push(single);
@@ -1389,7 +1450,7 @@
     return result;
   }
 
-  async function fetchWithTimeout(url, options = {}, timeoutMs = 13000) {
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 18000) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -1406,6 +1467,37 @@
   }
 
   function getTBServerList(mode) {
+    const terastreamOrigin = 'https://terasnap.netlify.app';
+    const buildTeraStreamCandidates = (parsed) => {
+      const preferred = ['terabox.com', 'teraboxlink.com', '1024terabox.com', 'teraboxapp.com'];
+      if (preferred.includes((parsed.hostname || '').toLowerCase())) {
+        return [...new Set([parsed.originalUrl, parsed.canonicalUrl])];
+      }
+      return [parsed.canonicalUrl];
+    };
+
+    const runTeraStreamEndpoint = async (endpoint, sourceLabel, parsed) => {
+      const links = buildTeraStreamCandidates(parsed);
+      let lastErr = 'Server gagal merespon.';
+      for (const link of links) {
+        const { ok, json } = await fetchWithTimeout(
+          endpoint,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ link }),
+          },
+          20000
+        );
+        if (ok && json && !json.error) {
+          const items = normalizeTeraBoxPayload(json, null, terastreamOrigin);
+          if (items.length > 0) return { items, source: sourceLabel };
+        }
+        lastErr = (json && json.error) || lastErr;
+      }
+      throw new Error(lastErr);
+    };
+
     const all = [
       {
         id: 'custom',
@@ -1430,70 +1522,56 @@
         },
       },
       {
-        id: 'hnn',
-        label: 'Server 1 • Worker Cloud',
+        id: 'local_api',
+        label: 'Server 4 • Vercel Serverless Gateway',
         run: async (parsed) => {
-          const endpoint = `https://terabox.hnn.workers.dev/api/get-info?shorturl=${encodeURIComponent(parsed.shortCode)}&pwd=${encodeURIComponent(parsed.pwd || '')}`;
-          const { ok, json } = await fetchWithTimeout(endpoint);
-          if (!ok || !json) throw new Error('Server 1 tidak merespon.');
-          if (json.ok === false || json.errno) throw new Error(json.msg || json.message || 'Gagal mengambil info folder.');
-          const items = normalizeTeraBoxPayload(json);
-          if (items.length === 0) throw new Error('Daftar file kosong.');
-          return { items, source: 'Server 1 (Worker Cloud)' };
+          const endpoint = `/api/terabox?url=${encodeURIComponent(parsed.originalUrl)}`;
+          const { ok, json } = await fetchWithTimeout(endpoint, {}, 12000);
+          if (!ok || !json || json.error) throw new Error((json && json.error) || 'Gateway tidak aktif di host ini.');
+          const items = normalizeTeraBoxPayload(json, null, terastreamOrigin);
+          if (items.length === 0) throw new Error('Data Gateway kosong.');
+          return { items, source: 'Vercel Gateway' };
         },
       },
       {
-        id: 'siputzx',
-        label: 'Server 2 • Siputzx API',
-        run: async (parsed) => {
-          const endpoint = `https://api.siputzx.my.id/api/d/terabox?url=${encodeURIComponent(parsed.canonicalUrl)}`;
-          const { ok, json } = await fetchWithTimeout(endpoint);
-          if (!ok || !json || json.status === false) throw new Error((json && json.message) || 'Server 2 gagal memproses.');
-          const items = normalizeTeraBoxPayload(json);
-          if (items.length === 0) throw new Error('Data Siputzx kosong.');
-          return { items, source: 'Server 2 (Siputzx)' };
-        },
+        id: 'terastream',
+        label: 'Server 1 • TeraStream Cloud',
+        run: (parsed) => runTeraStreamEndpoint(`${terastreamOrigin}/api/download`, 'TeraStream Cloud', parsed),
       },
       {
-        id: 'ryzendesu',
-        label: 'Server 3 • Ryzendesu Edge',
-        run: async (parsed) => {
-          const endpoint = `https://api.ryzendesu.vip/api/downloader/terabox?url=${encodeURIComponent(parsed.canonicalUrl)}`;
-          const { ok, json } = await fetchWithTimeout(endpoint);
-          if (!ok || !json || json.status === false) throw new Error((json && json.message) || 'Server 3 gagal memproses.');
-          const items = normalizeTeraBoxPayload(json);
-          if (items.length === 0) throw new Error('Data Ryzendesu kosong.');
-          return { items, source: 'Server 3 (Ryzendesu)' };
-        },
+        id: 'terastream_edge',
+        label: 'Server 2 • TeraStream Edge Backup',
+        run: (parsed) => runTeraStreamEndpoint(`${terastreamOrigin}/.netlify/functions/api`, 'TeraStream Edge', parsed),
       },
       {
-        id: 'fasturl',
-        label: 'Server 4 • FastURL Node',
+        id: 'wdzone',
+        label: 'Server 3 • WDZone Mirror',
         run: async (parsed) => {
-          const endpoint = `https://fastrestapis.fasturl.cloud/downup/teraboxdown?url=${encodeURIComponent(parsed.canonicalUrl)}`;
-          const { ok, json } = await fetchWithTimeout(endpoint);
-          if (!ok || !json || json.status === 500 || json.status === false) throw new Error((json && json.message) || 'Server 4 gagal memproses.');
-          const items = normalizeTeraBoxPayload(json);
-          if (items.length === 0) throw new Error('Data FastURL kosong.');
-          return { items, source: 'Server 4 (FastURL)' };
-        },
-      },
-      {
-        id: 'vreden',
-        label: 'Server 5 • Vreden Mirror',
-        run: async (parsed) => {
-          const endpoint = `https://api.vreden.web.id/api/terabox?url=${encodeURIComponent(parsed.canonicalUrl)}`;
-          const { ok, json } = await fetchWithTimeout(endpoint);
-          if (!ok || !json || json.status === false) throw new Error((json && json.message) || 'Server 5 gagal memproses.');
-          const items = normalizeTeraBoxPayload(json);
-          if (items.length === 0) throw new Error('Data Vreden kosong.');
-          return { items, source: 'Server 5 (Vreden)' };
+          const target = `https://wdzone-terabox-api.vercel.app/api?url=${encodeURIComponent(parsed.appUrl || parsed.canonicalUrl)}`;
+          const host = typeof window !== 'undefined' && window.location ? window.location.hostname : '';
+          const isLocal = host === 'localhost' || host === '127.0.0.1';
+          const fetchUrl = isLocal ? `https://proxy.corsfix.com/?${target}` : target;
+
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const { ok, json } = await fetchWithTimeout(fetchUrl, {}, 15000);
+            if (ok && json) {
+              const items = normalizeTeraBoxPayload(json);
+              if (items.length > 0) return { items, source: 'WDZone Mirror' };
+            }
+          }
+          throw new Error('WDZone mengembalikan data kosong.');
         },
       },
     ];
 
     if (mode === 'auto') {
-      return all.filter((s) => s.id !== 'custom' || Boolean((state.tbCustomApi || '').trim()));
+      const host = typeof window !== 'undefined' && window.location ? window.location.hostname : '';
+      const isVercel = host.endsWith('.vercel.app');
+      const order = [];
+      if ((state.tbCustomApi || '').trim()) order.push('custom');
+      if (isVercel) order.push('local_api');
+      order.push('terastream', 'terastream_edge', 'wdzone');
+      return order.map((id) => all.find((s) => s.id === id)).filter(Boolean);
     }
     return all.filter((s) => s.id === mode);
   }
@@ -1834,6 +1912,7 @@
               <h4 class="font-display font-bold text-xs sm:text-sm text-white break-words line-clamp-2">${escapeHTML(item.name)}</h4>
               <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
                 <span class="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200">${escapeHTML(item.sizeLabel)}</span>
+                ${item.streamSizeLabel ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200">Preview ${escapeHTML(item.streamSizeLabel)}</span>` : ''}
                 ${item.duration ? `<span class="px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200">${escapeHTML(item.duration)}</span>` : ''}
                 ${item.folderPath ? `<span class="px-2 py-0.5 rounded-full bg-white/10 text-slate-200 truncate max-w-[160px]">${escapeHTML(item.folderPath)}</span>` : ''}
               </div>
@@ -2071,6 +2150,50 @@
     });
   }
 
+  function destroyTBMpegts() {
+    if (state.tbMpegtsPlayer) {
+      try {
+        state.tbMpegtsPlayer.pause();
+        state.tbMpegtsPlayer.unload();
+        state.tbMpegtsPlayer.detachMediaElement();
+        state.tbMpegtsPlayer.destroy();
+      } catch (_) {}
+      state.tbMpegtsPlayer = null;
+    }
+  }
+
+  function playTBStreamUrl(videoEl, item, playUrl) {
+    if (!videoEl || !playUrl) return;
+    destroyTBMpegts();
+    videoEl.pause();
+    videoEl.removeAttribute('src');
+    videoEl.load();
+
+    const needMpegTs = Boolean(item.isTsStream || /\.ts(\?|$)/i.test(playUrl));
+    if (needMpegTs && typeof window !== 'undefined' && window.mpegts && window.mpegts.isSupported()) {
+      const player = window.mpegts.createPlayer(
+        { type: 'mpegts', isLive: false, url: playUrl },
+        { enableWorker: false, lazyLoadMaxDuration: 30, seekType: 'range' }
+      );
+      state.tbMpegtsPlayer = player;
+      player.attachMediaElement(videoEl);
+      player.load();
+      player.on(window.mpegts.Events.ERROR, () => {
+        showToast('Preview stream terkendala. Kamu tetap bisa klik Download Video atau Player Eksternal.', 'warning');
+      });
+      videoEl.addEventListener(
+        'canplay',
+        () => {
+          videoEl.play().catch(() => {});
+        },
+        { once: true }
+      );
+    } else {
+      videoEl.src = playUrl;
+      videoEl.play().catch(() => {});
+    }
+  }
+
   async function openTBPlayer(itemId) {
     const item = state.tbItemMap[itemId];
     if (!item) return;
@@ -2103,6 +2226,7 @@
     }
 
     const qualities = item.qualities && item.qualities.length > 0 ? item.qualities : [{ label: 'Stream HD', url: streamUrl }];
+    const initialIdx = Math.max(0, qualities.findIndex((q) => q.url === streamUrl));
     if (qBar) {
       qBar.innerHTML = qualities
         .map(
@@ -2110,7 +2234,7 @@
         <button
           type="button"
           onclick="window.NyuksApp.switchTBPlayerQuality('${item.id}', ${idx}, this)"
-          class="tb-q-btn lg-droplet ${idx === 0 ? 'lg-droplet-active' : ''} px-3 py-1 rounded-full text-[11px] font-mono text-white"
+          class="tb-q-btn lg-droplet ${idx === initialIdx ? 'lg-droplet-active' : ''} px-3 py-1 rounded-full text-[11px] font-mono text-white"
         >
           ${escapeHTML(q.label)}
         </button>
@@ -2120,9 +2244,8 @@
     }
 
     if (videoEl) {
-      videoEl.src = qualities[0].url;
       videoEl.playbackRate = 1;
-      videoEl.play().catch(() => {});
+      playTBStreamUrl(videoEl, item, qualities[initialIdx].url);
     }
 
     document.querySelectorAll('.tb-speed-btn').forEach((b, i) => {
@@ -2137,19 +2260,7 @@
     const videoEl = document.getElementById('tbHtml5Video');
     if (!item || !videoEl || !item.qualities || !item.qualities[idx]) return;
 
-    const currentTime = videoEl.currentTime || 0;
-    const wasPaused = videoEl.paused;
-    videoEl.src = item.qualities[idx].url;
-    videoEl.addEventListener(
-      'loadedmetadata',
-      () => {
-        if (currentTime > 0 && Number.isFinite(videoEl.duration)) {
-          videoEl.currentTime = Math.min(currentTime, videoEl.duration);
-        }
-        if (!wasPaused) videoEl.play().catch(() => {});
-      },
-      { once: true }
-    );
+    playTBStreamUrl(videoEl, item, item.qualities[idx].url);
 
     document.querySelectorAll('.tb-q-btn').forEach((b) => b.classList.remove('lg-droplet-active'));
     if (btnEl) btnEl.classList.add('lg-droplet-active');
@@ -2177,6 +2288,7 @@
   }
 
   function closeTBPlayer() {
+    destroyTBMpegts();
     const videoEl = document.getElementById('tbHtml5Video');
     if (videoEl) {
       videoEl.pause();
@@ -2273,8 +2385,13 @@
   }
 
   function initTeraBoxModule() {
+    const validServers = ['auto', 'terastream', 'terastream_edge', 'wdzone', 'local_api', 'custom'];
+    if (!validServers.includes(state.tbServer)) {
+      state.tbServer = 'auto';
+      localStorage.setItem('nyuks_tb_server', 'auto');
+    }
     const sel = document.getElementById('tbServerSelect');
-    if (sel) sel.value = state.tbServer || 'auto';
+    if (sel) sel.value = state.tbServer;
 
     const customInput = document.getElementById('tbCustomApiInput');
     if (customInput) customInput.value = state.tbCustomApi || '';

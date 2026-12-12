@@ -38,6 +38,7 @@
   <script src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.js"></script>
 </head>
 <body class="selection:bg-cyan-400/30 selection:text-cyan-100">
 
@@ -1684,12 +1685,11 @@
                     aria-label="Pilih Server Resolver TeraBox"
                     class="lg-input lg-select lg-input-pill px-3.5 py-2 text-xs font-mono w-auto"
                   >
-                    <option value="auto">Auto Multi-Server (Fallback)</option>
-                    <option value="hnn">Server 1 • Worker Cloud</option>
-                    <option value="siputzx">Server 2 • Siputzx API</option>
-                    <option value="ryzendesu">Server 3 • Ryzendesu Edge</option>
-                    <option value="fasturl">Server 4 • FastURL Node</option>
-                    <option value="vreden">Server 5 • Vreden Mirror</option>
+                    <option value="auto">Auto Multi-Server (Recommended)</option>
+                    <option value="terastream">Server 1 • TeraStream Cloud (Fast)</option>
+                    <option value="terastream_edge">Server 2 • TeraStream Edge Backup</option>
+                    <option value="wdzone">Server 3 • WDZone Mirror</option>
+                    <option value="local_api">Server 4 • Vercel Serverless Gateway</option>
                     <option value="custom">Custom Worker / API</option>
                   </select>
                 </div>
