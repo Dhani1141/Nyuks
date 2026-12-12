@@ -1,6 +1,6 @@
-# Nyuk's — AM Generator Pro (Liquid Glass Edition v11.0)
+# Nyuk's — AM Generator Pro (Liquid Glass Edition v12.0)
 
-Platform All-in-One **Alight Motion Pro 3-Step Magic Link Generator**, **TikTok No-Watermark & MP3 Downloader**, dan **10+ Creative Tools Studio** dengan sistem desain **3D Optical Liquid Glass** (ala visionOS / iOS 26).
+Platform All-in-One **Alight Motion Pro 3-Step Magic Link Generator**, **TikTok No-Watermark & MP3 Downloader**, **TeraBox Cloud & Video Downloader**, dan **10+ Creative Tools Studio** dengan sistem desain **3D Optical Liquid Glass** (ala visionOS / iOS 26).
 
 ---
 
@@ -19,6 +19,11 @@ Platform All-in-One **Alight Motion Pro 3-Step Magic Link Generator**, **TikTok 
   - Dilengkapi **AM Pro Account Vault** lokal untuk menyimpan riwayat email, Order ID, dan masa berlaku akun di perangkat.
 - **TikTok No-Watermark & MP3 Downloader:**
   - Ekstraksi video HD tanpa watermark, slide foto, dan audio MP3 melalui API TikWM.
+- **TeraBox Cloud & Video Downloader:**
+  - **Multi-Server Auto-Fallback Engine** + dukungan endpoint **Custom Cloudflare Worker / API** (`{url}` / `{surl}`).
+  - Mendukung semua domain mirror TeraBox (`terabox.com`, `1024tera.com`, `terabox.app`, `1024terabox.com`, `terabox.fun`, `terasharelink.com`, `teraboxlinks.com`, dll.) serta link ber-password (`pwd`).
+  - **Folder Explorer & Recursive Deep Scan:** Navigasi breadcrumb folder, pencarian file instan, dan pemindaian seluruh sub-folder sekaligus.
+  - **Built-in Liquid Glass Video Player Modal:** Streaming video langsung dengan pengalih kualitas, kontrol kecepatan (`1x`–`2x`), Picture-in-Picture (PiP), serta **Riwayat Link TeraBox Lokal**.
 
 ### 3. 10 Creative Tools Studio (Local HTML5 Canvas HD)
 1. **Encryption & Hash Suite:** Base64 Encode/Decode, MD5, SHA256, SHA512, dan ROT13.

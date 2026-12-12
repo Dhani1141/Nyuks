@@ -27,6 +27,16 @@
     amStep: 1,
     amCurrentEmail: '',
     ttMode: 'auto',
+    tbServer: localStorage.getItem('nyuks_tb_server') || 'auto',
+    tbCustomApi: localStorage.getItem('nyuks_tb_custom_api') || '',
+    tbRootItems: [],
+    tbItemMap: {},
+    tbIdCounter: 0,
+    tbCurrentPath: [],
+    tbDeepScan: false,
+    tbFilterQuery: '',
+    tbActiveSource: '',
+    tbLastParsed: null,
     btcBasePrice: 104850.0,
     btcChange24h: 2.45,
     btcHistory: [],
@@ -707,22 +717,23 @@
      ------------------------------------------------------------------------ */
   function switchGenTab(tab) {
     state.genTab = tab;
-    const panelAM = document.getElementById('panelAM');
-    const panelTT = document.getElementById('panelTT');
-    const btnAM = document.getElementById('tabBtnAM');
-    const btnTT = document.getElementById('tabBtnTT');
+    const tabs = [
+      ['am', 'panelAM', 'tabBtnAM'],
+      ['tt', 'panelTT', 'tabBtnTT'],
+      ['tb', 'panelTB', 'tabBtnTB'],
+    ];
 
-    if (tab === 'am') {
-      panelAM.classList.remove('hidden');
-      panelTT.classList.add('hidden');
-      btnAM.className = 'lg-btn-primary px-4 py-2 text-xs';
-      btnTT.className = 'px-4 py-2 rounded-full text-xs font-semibold text-slate-200 hover:text-white transition flex items-center gap-1.5';
-    } else {
-      panelAM.classList.add('hidden');
-      panelTT.classList.remove('hidden');
-      btnTT.className = 'lg-btn-primary px-4 py-2 text-xs';
-      btnAM.className = 'px-4 py-2 rounded-full text-xs font-semibold text-slate-200 hover:text-white transition flex items-center gap-1.5';
-    }
+    tabs.forEach(([key, panelId, btnId]) => {
+      const panel = document.getElementById(panelId);
+      const btn = document.getElementById(btnId);
+      const isActive = key === tab;
+      if (panel) panel.classList.toggle('hidden', !isActive);
+      if (btn) {
+        btn.className = isActive
+          ? 'lg-btn-primary px-4 py-2 text-xs'
+          : 'px-4 py-2 rounded-full text-xs font-semibold text-slate-200 hover:text-white transition flex items-center gap-1.5';
+      }
+    });
   }
 
   function generateGmailAlias() {
@@ -1041,6 +1052,1268 @@
   }
 
   /* ------------------------------------------------------------------------
+     7B. TERABOX CLOUD & VIDEO DOWNLOADER (MULTI-SERVER + FOLDER + PLAYER)
+     ------------------------------------------------------------------------ */
+  const TERABOX_KNOWN_DOMAINS = [
+    'terabox.com',
+    'terabox.app',
+    'teraboxapp.com',
+    '1024tera.com',
+    '1024terabox.com',
+    'terabox.fun',
+    'terasharelink.com',
+    'terasharefile.com',
+    'teraboxlink.com',
+    'teraboxlinks.com',
+    'freeterabox.com',
+    'mirrobox.com',
+    'nephobox.com',
+    '4funbox.com',
+    'momerybox.com',
+    'tibibox.com',
+    'teraboxurl.com',
+    'teraboxshare.com',
+  ];
+
+  function escapeHTML(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatBytes(val) {
+    if (val == null || val === '') return 'Ukuran Tidak Diketahui';
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (/[a-zA-Z]/.test(trimmed) && /\d/.test(trimmed)) return trimmed;
+    }
+    const bytes = Number(val);
+    if (!Number.isFinite(bytes) || bytes < 0) return String(val);
+    if (bytes === 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+    const num = bytes / Math.pow(1024, i);
+    return `${num >= 100 || i === 0 ? num.toFixed(0) : num.toFixed(2)} ${units[i]}`;
+  }
+
+  function parseByteEstimate(val) {
+    if (typeof val === 'number' && Number.isFinite(val)) return val;
+    if (typeof val !== 'string') return 0;
+    const trimmed = val.trim();
+    if (/^\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
+    const match = trimmed.match(/^([\d.,]+)\s*(B|KB|MB|GB|TB)$/i);
+    if (!match) return 0;
+    const num = parseFloat(match[1].replace(',', '.'));
+    if (!Number.isFinite(num)) return 0;
+    const mult = { B: 1, KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3, TB: 1024 ** 4 }[match[2].toUpperCase()] || 1;
+    return num * mult;
+  }
+
+  function classifyTBFile(filename, rawCategory) {
+    const extMatch = String(filename || '').toLowerCase().match(/\.([a-z0-9]{1,8})$/);
+    const ext = extMatch ? extMatch[1] : '';
+    const cat = String(rawCategory || '').toLowerCase();
+
+    if (['mp4', 'mkv', 'webm', 'mov', 'avi', 'm4v', 'ts', '3gp', 'flv'].includes(ext) || cat === '1' || cat === 'video') {
+      return { type: 'video', label: (ext || 'VIDEO').toUpperCase(), icon: 'film', colorClass: 'text-cyan-300', bgClass: 'from-cyan-500/20 to-blue-600/20' };
+    }
+    if (['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'opus'].includes(ext) || cat === '2' || cat === 'audio') {
+      return { type: 'audio', label: (ext || 'AUDIO').toUpperCase(), icon: 'music', colorClass: 'text-violet-300', bgClass: 'from-violet-500/20 to-fuchsia-600/20' };
+    }
+    if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'bmp'].includes(ext) || cat === '3' || cat === 'image') {
+      return { type: 'image', label: (ext || 'IMAGE').toUpperCase(), icon: 'image', colorClass: 'text-emerald-300', bgClass: 'from-emerald-500/20 to-teal-600/20' };
+    }
+    if (['zip', 'rar', '7z', 'tar', 'gz', 'apk', 'xml', 'alight'].includes(ext)) {
+      return { type: 'archive', label: (ext || 'FILE').toUpperCase(), icon: 'file-archive', colorClass: 'text-amber-300', bgClass: 'from-amber-500/20 to-orange-600/20' };
+    }
+    if (['pdf', 'doc', 'docx', 'txt', 'ppt', 'pptx', 'xls', 'xlsx'].includes(ext) || cat === '4' || cat === 'document') {
+      return { type: 'document', label: (ext || 'DOC').toUpperCase(), icon: 'file-text', colorClass: 'text-sky-300', bgClass: 'from-sky-500/20 to-indigo-600/20' };
+    }
+    return { type: 'other', label: (ext || 'FILE').toUpperCase(), icon: 'file', colorClass: 'text-slate-200', bgClass: 'from-slate-500/20 to-slate-700/20' };
+  }
+
+  function parseTeraBoxUrl(rawText, manualPwd = '') {
+    const text = String(rawText || '').trim();
+    if (!text) return null;
+
+    const urlMatches = text.match(/https?:\/\/[^\s<>"']+/gi) || [];
+    let selectedUrl = '';
+    for (const candidate of urlMatches) {
+      const lower = candidate.toLowerCase();
+      if (TERABOX_KNOWN_DOMAINS.some((d) => lower.includes(d)) || /\/s\/[a-zA-Z0-9_-]+/.test(candidate) || /[?&]surl=[a-zA-Z0-9_-]+/i.test(candidate)) {
+        selectedUrl = candidate.replace(/[),.;]+$/, '');
+        break;
+      }
+    }
+
+    if (!selectedUrl) {
+      const bareDomain = text.match(/\b((?:www\.)?[a-z0-9.-]+\.[a-z]{2,}\/(?:s\/|sharing\/)[^\s<>"']+)/i);
+      if (bareDomain) selectedUrl = `https://${bareDomain[1]}`;
+    }
+
+    if (!selectedUrl) return null;
+
+    let urlObj;
+    try {
+      urlObj = new URL(selectedUrl);
+    } catch (_) {
+      return null;
+    }
+
+    let shortCode = '';
+    let rawSurl = '';
+    const pathMatch = urlObj.pathname.match(/\/s\/([a-zA-Z0-9_-]+)/i);
+    const surlParam = urlObj.searchParams.get('surl');
+
+    if (pathMatch && pathMatch[1]) {
+      shortCode = pathMatch[1];
+      rawSurl = shortCode.startsWith('1') && shortCode.length > 1 ? shortCode.slice(1) : shortCode;
+    } else if (surlParam) {
+      rawSurl = surlParam.replace(/^1/, '');
+      shortCode = surlParam.startsWith('1') ? surlParam : `1${surlParam}`;
+    } else {
+      return null;
+    }
+
+    let pwd = String(manualPwd || '').trim();
+    if (!pwd) {
+      pwd = urlObj.searchParams.get('pwd') || '';
+    }
+    if (!pwd) {
+      const pwdTextMatch = text.match(/(?:pwd|password|pass|kode|code)\s*[:=]\s*([a-zA-Z0-9]{3,12})/i);
+      if (pwdTextMatch) pwd = pwdTextMatch[1];
+    }
+
+    return {
+      originalUrl: selectedUrl,
+      hostname: urlObj.hostname.replace(/^www\./i, ''),
+      shortCode,
+      rawSurl,
+      pwd,
+      canonicalUrl: `https://terabox.com/s/${shortCode}`,
+      mirrorUrl: `https://1024terabox.com/s/${shortCode}`,
+      embedUrl: `https://www.terabox.com/sharing/embed?surl=${encodeURIComponent(rawSurl)}`,
+    };
+  }
+
+  function registerTBItem(item) {
+    state.tbIdCounter += 1;
+    const id = `tb_${state.tbIdCounter}`;
+    item.id = id;
+    state.tbItemMap[id] = item;
+    return item;
+  }
+
+  function normalizeTeraBoxPayload(payload, shareCtx = null) {
+    const result = [];
+    if (!payload) return result;
+
+    let ctx = shareCtx;
+    if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+      if (payload.shareid || payload.uk || payload.sign || payload.timestamp) {
+        ctx = {
+          shareid: payload.shareid || (ctx && ctx.shareid) || '',
+          uk: payload.uk || (ctx && ctx.uk) || '',
+          sign: payload.sign || (ctx && ctx.sign) || '',
+          timestamp: payload.timestamp || (ctx && ctx.timestamp) || '',
+        };
+      }
+    }
+
+    const extractThumb = (node) => {
+      if (!node || typeof node !== 'object') return '';
+      if (typeof node.thumb === 'string' && node.thumb) return node.thumb;
+      if (typeof node.thumbnail === 'string' && node.thumbnail) return node.thumbnail;
+      if (typeof node.cover === 'string' && node.cover) return node.cover;
+      if (typeof node.image === 'string' && node.image) return node.image;
+      if (node.thumbs && typeof node.thumbs === 'object') {
+        return node.thumbs.url3 || node.thumbs.url2 || node.thumbs.url1 || node.thumbs.icon || '';
+      }
+      if (typeof node.thumbs === 'string') return node.thumbs;
+      return '';
+    };
+
+    const normalizeSingleNode = (node) => {
+      if (!node || typeof node !== 'object') return null;
+
+      // Group wrapper like { fileName: 'Folder', items: [...] }
+      if (!node.fs_id && Array.isArray(node.items) && node.items.length > 0 && !node.download && !node.dlink && !node.url) {
+        const folderChildren = node.items.map(normalizeSingleNode).filter(Boolean);
+        if (folderChildren.length === 0) return null;
+        return registerTBItem({
+          isDir: true,
+          name: node.fileName || node.folder_name || node.filename || node.name || 'Folder TeraBox',
+          children: folderChildren,
+          sizeBytes: folderChildren.reduce((acc, c) => acc + (c.sizeBytes || 0), 0),
+          sizeLabel: `${folderChildren.length} item`,
+        });
+      }
+
+      const name = String(
+        node.filename ||
+          node.file_name ||
+          node.server_filename ||
+          node.fileName ||
+          node.title ||
+          node.name ||
+          'TeraBox_File'
+      );
+
+      const isDir =
+        node.is_dir === 1 ||
+        node.is_dir === '1' ||
+        node.is_dir === true ||
+        node.isdir === 1 ||
+        node.isdir === '1' ||
+        node.isdir === true ||
+        Array.isArray(node.children);
+
+      if (isDir) {
+        const rawChildren = Array.isArray(node.children)
+          ? node.children
+          : Array.isArray(node.list)
+            ? node.list
+            : Array.isArray(node.files)
+              ? node.files
+              : [];
+        const children = rawChildren.map(normalizeSingleNode).filter(Boolean);
+        return registerTBItem({
+          isDir: true,
+          name,
+          children,
+          sizeBytes: children.reduce((acc, c) => acc + (c.sizeBytes || 0), 0),
+          sizeLabel: `${children.length} item`,
+        });
+      }
+
+      const qualities = [];
+      const addQuality = (label, url) => {
+        if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+          if (!qualities.some((q) => q.url === url)) {
+            qualities.push({ label: String(label || 'Download'), url });
+          }
+        }
+      };
+
+      if (node.resolutions && typeof node.resolutions === 'object' && !Array.isArray(node.resolutions)) {
+        Object.entries(node.resolutions).forEach(([label, u]) => addQuality(label, u));
+      }
+
+      const fastUrl =
+        node.fast_download_link ||
+        node.fast_download ||
+        node.fastDownload ||
+        node.fast_link ||
+        node.downloadLink ||
+        node.download_link ||
+        '';
+      const directUrl =
+        node.dlink ||
+        node.downloadUrl ||
+        node.download_url ||
+        node.download ||
+        node.url ||
+        node.link ||
+        '';
+      const streamUrl = node.stream_url || node.streamUrl || node.stream || node.play || '';
+
+      addQuality('Fast Download', fastUrl);
+      addQuality('Direct HD', directUrl);
+      addQuality('Stream', streamUrl);
+
+      const primaryFast = fastUrl || (qualities[0] && qualities[0].url) || '';
+      const primaryDirect = directUrl || primaryFast;
+      const primaryStream = streamUrl || primaryFast || primaryDirect;
+
+      const rawSize = node.size ?? node.file_size ?? node.sizebytes ?? node.formattedSize ?? '';
+      const sizeBytes = parseByteEstimate(rawSize);
+      const sizeLabel = formatBytes(rawSize);
+      const cls = classifyTBFile(name, node.category);
+
+      const fsId = node.fs_id || node.fsId || node.fid || '';
+      if (!primaryFast && !primaryDirect && !fsId) return null;
+
+      return registerTBItem({
+        isDir: false,
+        name,
+        fsId: String(fsId),
+        shareCtx: ctx,
+        sizeRaw: rawSize,
+        sizeBytes,
+        sizeLabel,
+        duration: node.duration || node.length || '',
+        qualityBadge: node.resolution || node.quality || cls.label,
+        thumb: extractThumb(node),
+        fastUrl: primaryFast,
+        directUrl: primaryDirect,
+        streamUrl: primaryStream,
+        qualities,
+        fileType: cls.type,
+        icon: cls.icon,
+        colorClass: cls.colorClass,
+        bgClass: cls.bgClass,
+      });
+    };
+
+    let candidate = payload;
+    if (Array.isArray(candidate)) {
+      candidate.forEach((n) => {
+        const item = normalizeSingleNode(n);
+        if (item) result.push(item);
+      });
+      return result;
+    }
+
+    if (typeof candidate === 'object') {
+      const listKeys = ['list', 'files', 'data', 'result', 'response', 'items'];
+      for (const k of listKeys) {
+        const val = candidate[k];
+        if (Array.isArray(val)) {
+          val.forEach((n) => {
+            const item = normalizeSingleNode(n);
+            if (item) result.push(item);
+          });
+          if (result.length > 0) return result;
+        } else if (val && typeof val === 'object') {
+          const nested = normalizeTeraBoxPayload(val, ctx);
+          if (nested.length > 0) return nested;
+        }
+      }
+      const single = normalizeSingleNode(candidate);
+      if (single) result.push(single);
+    }
+
+    return result;
+  }
+
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 13000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { ...options, signal: controller.signal });
+      const text = await res.text();
+      let json = null;
+      try {
+        json = JSON.parse(text);
+      } catch (_) {}
+      return { ok: res.ok, status: res.status, json, text };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function getTBServerList(mode) {
+    const all = [
+      {
+        id: 'custom',
+        label: 'Custom Worker / API',
+        run: async (parsed) => {
+          const tpl = (state.tbCustomApi || '').trim();
+          if (!tpl) throw new Error('Custom Worker URL belum diisi.');
+          let endpoint = tpl;
+          if (endpoint.includes('{url}') || endpoint.includes('{surl}')) {
+            endpoint = endpoint
+              .replace(/\{url\}/g, encodeURIComponent(parsed.canonicalUrl))
+              .replace(/\{surl\}/g, encodeURIComponent(parsed.shortCode));
+          } else {
+            const sep = endpoint.includes('?') ? '&' : '?';
+            endpoint = `${endpoint}${sep}url=${encodeURIComponent(parsed.canonicalUrl)}`;
+          }
+          const { ok, json } = await fetchWithTimeout(endpoint);
+          if (!ok || !json) throw new Error('Custom API gagal merespon JSON valid.');
+          const items = normalizeTeraBoxPayload(json);
+          if (items.length === 0) throw new Error(json.message || json.error || 'File tidak ditemukan dari Custom API.');
+          return { items, source: 'Custom Worker' };
+        },
+      },
+      {
+        id: 'hnn',
+        label: 'Server 1 • Worker Cloud',
+        run: async (parsed) => {
+          const endpoint = `https://terabox.hnn.workers.dev/api/get-info?shorturl=${encodeURIComponent(parsed.shortCode)}&pwd=${encodeURIComponent(parsed.pwd || '')}`;
+          const { ok, json } = await fetchWithTimeout(endpoint);
+          if (!ok || !json) throw new Error('Server 1 tidak merespon.');
+          if (json.ok === false || json.errno) throw new Error(json.msg || json.message || 'Gagal mengambil info folder.');
+          const items = normalizeTeraBoxPayload(json);
+          if (items.length === 0) throw new Error('Daftar file kosong.');
+          return { items, source: 'Server 1 (Worker Cloud)' };
+        },
+      },
+      {
+        id: 'siputzx',
+        label: 'Server 2 • Siputzx API',
+        run: async (parsed) => {
+          const endpoint = `https://api.siputzx.my.id/api/d/terabox?url=${encodeURIComponent(parsed.canonicalUrl)}`;
+          const { ok, json } = await fetchWithTimeout(endpoint);
+          if (!ok || !json || json.status === false) throw new Error((json && json.message) || 'Server 2 gagal memproses.');
+          const items = normalizeTeraBoxPayload(json);
+          if (items.length === 0) throw new Error('Data Siputzx kosong.');
+          return { items, source: 'Server 2 (Siputzx)' };
+        },
+      },
+      {
+        id: 'ryzendesu',
+        label: 'Server 3 • Ryzendesu Edge',
+        run: async (parsed) => {
+          const endpoint = `https://api.ryzendesu.vip/api/downloader/terabox?url=${encodeURIComponent(parsed.canonicalUrl)}`;
+          const { ok, json } = await fetchWithTimeout(endpoint);
+          if (!ok || !json || json.status === false) throw new Error((json && json.message) || 'Server 3 gagal memproses.');
+          const items = normalizeTeraBoxPayload(json);
+          if (items.length === 0) throw new Error('Data Ryzendesu kosong.');
+          return { items, source: 'Server 3 (Ryzendesu)' };
+        },
+      },
+      {
+        id: 'fasturl',
+        label: 'Server 4 • FastURL Node',
+        run: async (parsed) => {
+          const endpoint = `https://fastrestapis.fasturl.cloud/downup/teraboxdown?url=${encodeURIComponent(parsed.canonicalUrl)}`;
+          const { ok, json } = await fetchWithTimeout(endpoint);
+          if (!ok || !json || json.status === 500 || json.status === false) throw new Error((json && json.message) || 'Server 4 gagal memproses.');
+          const items = normalizeTeraBoxPayload(json);
+          if (items.length === 0) throw new Error('Data FastURL kosong.');
+          return { items, source: 'Server 4 (FastURL)' };
+        },
+      },
+      {
+        id: 'vreden',
+        label: 'Server 5 • Vreden Mirror',
+        run: async (parsed) => {
+          const endpoint = `https://api.vreden.web.id/api/terabox?url=${encodeURIComponent(parsed.canonicalUrl)}`;
+          const { ok, json } = await fetchWithTimeout(endpoint);
+          if (!ok || !json || json.status === false) throw new Error((json && json.message) || 'Server 5 gagal memproses.');
+          const items = normalizeTeraBoxPayload(json);
+          if (items.length === 0) throw new Error('Data Vreden kosong.');
+          return { items, source: 'Server 5 (Vreden)' };
+        },
+      },
+    ];
+
+    if (mode === 'auto') {
+      return all.filter((s) => s.id !== 'custom' || Boolean((state.tbCustomApi || '').trim()));
+    }
+    return all.filter((s) => s.id === mode);
+  }
+
+  async function resolveHnnFileUrl(item) {
+    if (!item || item.fastUrl || item.directUrl) {
+      return item.fastUrl || item.directUrl;
+    }
+    if (!item.shareCtx || !item.fsId) return '';
+
+    const payload = JSON.stringify({
+      shareid: item.shareCtx.shareid,
+      uk: item.shareCtx.uk,
+      sign: item.shareCtx.sign,
+      timestamp: item.shareCtx.timestamp,
+      fs_id: item.fsId,
+    });
+
+    const endpoints = [
+      'https://terabox.hnn.workers.dev/api/get-downloadp',
+      'https://terabox.hnn.workers.dev/api/get-download',
+    ];
+
+    for (const ep of endpoints) {
+      try {
+        const { ok, json } = await fetchWithTimeout(
+          ep,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+          },
+          12000
+        );
+        if (ok && json) {
+          const link = json.downloadLink || json.dlink || json.fast_download || (json.data && (json.data.downloadLink || json.data.dlink));
+          if (link && /^https?:\/\//i.test(link)) {
+            item.fastUrl = link;
+            item.directUrl = link;
+            item.streamUrl = item.streamUrl || link;
+            if (!item.qualities.some((q) => q.url === link)) {
+              item.qualities.unshift({ label: 'Fast Download', url: link });
+            }
+            return link;
+          }
+        }
+      } catch (_) {}
+    }
+    return '';
+  }
+
+  function collectAllTBFiles(nodes, folderPrefix = '') {
+    let files = [];
+    (nodes || []).forEach((node) => {
+      if (node.isDir) {
+        const nextPrefix = folderPrefix ? `${folderPrefix} / ${node.name}` : node.name;
+        files = files.concat(collectAllTBFiles(node.children || [], nextPrefix));
+      } else {
+        files.push({ ...node, folderPath: folderPrefix });
+      }
+    });
+    return files;
+  }
+
+  function updateTBUrlDetector() {
+    const input = document.getElementById('tbUrlInput');
+    const clearBtn = document.getElementById('btnTBClear');
+    const badge = document.getElementById('tbDetectedBadge');
+    const raw = input ? input.value : '';
+
+    if (clearBtn) clearBtn.classList.toggle('hidden', !raw.trim());
+    if (!badge) return;
+
+    const parsed = parseTeraBoxUrl(raw);
+    if (parsed) {
+      badge.className = 'lg-droplet px-3 py-1 rounded-full text-[11px] font-mono text-emerald-200 flex items-center gap-1.5';
+      badge.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-300"></i><span>${escapeHTML(parsed.hostname)} • ID: ${escapeHTML(parsed.shortCode)}</span>`;
+    } else if (raw.trim()) {
+      badge.className = 'lg-droplet px-3 py-1 rounded-full text-[11px] font-mono text-amber-200 flex items-center gap-1.5';
+      badge.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-300"></i><span>Format link TeraBox belum terdeteksi</span>`;
+    } else {
+      badge.className = 'lg-droplet px-3 py-1 rounded-full text-[11px] font-mono text-slate-300 flex items-center gap-1.5';
+      badge.innerHTML = `<i data-lucide="scan-line" class="w-3.5 h-3.5 text-cyan-300"></i><span>Menunggu link TeraBox</span>`;
+    }
+    if (window.lucide) window.lucide.createIcons({ nodes: [badge] });
+  }
+
+  function setTBServer(serverId) {
+    state.tbServer = serverId || 'auto';
+    localStorage.setItem('nyuks_tb_server', state.tbServer);
+    if (state.tbServer === 'custom' && !(state.tbCustomApi || '').trim()) {
+      const box = document.getElementById('tbCustomApiBox');
+      if (box) box.classList.remove('hidden');
+      showToast('Masukkan URL Custom Worker / API kamu lalu klik Simpan.', 'info');
+    } else {
+      showToast(`Mode server TeraBox diubah ke ${state.tbServer.toUpperCase()}.`, 'info');
+    }
+  }
+
+  function toggleTBCustomApi() {
+    const box = document.getElementById('tbCustomApiBox');
+    if (box) box.classList.toggle('hidden');
+  }
+
+  function saveTBCustomApi() {
+    const input = document.getElementById('tbCustomApiInput');
+    const val = (input ? input.value : '').trim();
+    if (!val || !/^https?:\/\//i.test(val)) {
+      showToast('Masukkan URL endpoint HTTP/HTTPS yang valid!', 'warning');
+      return;
+    }
+    state.tbCustomApi = val;
+    localStorage.setItem('nyuks_tb_custom_api', val);
+    showToast('Custom Worker API berhasil disimpan!', 'success');
+  }
+
+  function resetTBCustomApi() {
+    state.tbCustomApi = '';
+    localStorage.removeItem('nyuks_tb_custom_api');
+    const input = document.getElementById('tbCustomApiInput');
+    if (input) input.value = '';
+    showToast('Custom Worker API direset.', 'info');
+  }
+
+  function toggleTBPwd() {
+    const wrap = document.getElementById('tbPwdWrap');
+    const pwdInput = document.getElementById('tbPwdInput');
+    if (!wrap) return;
+    wrap.classList.toggle('hidden');
+    if (!wrap.classList.contains('hidden') && pwdInput) pwdInput.focus();
+  }
+
+  async function pasteTeraBoxUrl() {
+    const input = document.getElementById('tbUrlInput');
+    if (!input) return;
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text || !text.trim()) {
+        showToast('Clipboard kamu sedang kosong.', 'warning');
+        return;
+      }
+      input.value = text.trim();
+      updateTBUrlDetector();
+      showToast('Link dari clipboard berhasil ditempel!', 'success');
+    } catch (_) {
+      input.focus();
+      showToast('Izin clipboard diblokir browser. Tekan Ctrl+V langsung di kolom input.', 'info');
+    }
+  }
+
+  function clearTeraBoxInput() {
+    const input = document.getElementById('tbUrlInput');
+    const pwd = document.getElementById('tbPwdInput');
+    if (input) input.value = '';
+    if (pwd) pwd.value = '';
+    updateTBUrlDetector();
+  }
+
+  function resetTeraBoxResult() {
+    const resBox = document.getElementById('tbResultContainer');
+    const fallbackBox = document.getElementById('tbFallbackBox');
+    const search = document.getElementById('tbSearchInput');
+    state.tbRootItems = [];
+    state.tbItemMap = {};
+    state.tbCurrentPath = [];
+    state.tbDeepScan = false;
+    state.tbFilterQuery = '';
+    if (search) search.value = '';
+    if (resBox) resBox.classList.add('hidden');
+    if (fallbackBox) {
+      fallbackBox.classList.add('hidden');
+      fallbackBox.innerHTML = '';
+    }
+    clearTeraBoxInput();
+  }
+
+  function filterTBFiles(query) {
+    state.tbFilterQuery = String(query || '').toLowerCase().trim();
+    renderTeraBoxView();
+  }
+
+  function toggleTBDeepScan() {
+    state.tbDeepScan = !state.tbDeepScan;
+    const btn = document.getElementById('btnTBDeepScan');
+    if (btn) {
+      btn.classList.toggle('lg-droplet-active', state.tbDeepScan);
+    }
+    renderTeraBoxView();
+  }
+
+  function openTBFolder(folderId) {
+    const folder = state.tbItemMap[folderId];
+    if (!folder || !folder.isDir) return;
+    state.tbDeepScan = false;
+    const btn = document.getElementById('btnTBDeepScan');
+    if (btn) btn.classList.remove('lg-droplet-active');
+    state.tbCurrentPath.push({ id: folderId, name: folder.name });
+    renderTeraBoxView();
+  }
+
+  function navigateTBBreadcrumb(idx) {
+    if (idx < 0) state.tbCurrentPath = [];
+    else state.tbCurrentPath = state.tbCurrentPath.slice(0, idx + 1);
+    renderTeraBoxView();
+  }
+
+  function renderTeraBoxView() {
+    const metaEl = document.getElementById('tbResultMeta');
+    const srcEl = document.getElementById('tbSourceBadge');
+    const crumbEl = document.getElementById('tbBreadcrumbBar');
+    const foldersGrid = document.getElementById('tbFoldersGrid');
+    const filesGrid = document.getElementById('tbFilesGrid');
+    const fallbackBox = document.getElementById('tbFallbackBox');
+    if (!filesGrid || !foldersGrid) return;
+
+    if (fallbackBox) fallbackBox.classList.add('hidden');
+
+    let currentNodes = state.tbRootItems;
+    if (!state.tbDeepScan && state.tbCurrentPath.length > 0) {
+      const last = state.tbCurrentPath[state.tbCurrentPath.length - 1];
+      const folder = state.tbItemMap[last.id];
+      if (folder && Array.isArray(folder.children)) currentNodes = folder.children;
+    }
+
+    const q = state.tbFilterQuery;
+    let folders = [];
+    let files = [];
+
+    if (state.tbDeepScan) {
+      files = collectAllTBFiles(state.tbRootItems);
+    } else {
+      folders = currentNodes.filter((n) => n.isDir);
+      files = currentNodes.filter((n) => !n.isDir);
+    }
+
+    if (q) {
+      folders = folders.filter((f) => f.name.toLowerCase().includes(q));
+      files = files.filter((f) => f.name.toLowerCase().includes(q) || (f.folderPath && f.folderPath.toLowerCase().includes(q)));
+    }
+
+    const allFiles = collectAllTBFiles(state.tbRootItems);
+    const totalBytes = allFiles.reduce((acc, f) => acc + (f.sizeBytes || 0), 0);
+    if (metaEl) {
+      metaEl.textContent = `${allFiles.length} File${totalBytes > 0 ? ` • ${formatBytes(totalBytes)}` : ''}`;
+    }
+    if (srcEl) {
+      srcEl.textContent = state.tbActiveSource || 'AUTO';
+    }
+
+    if (crumbEl) {
+      if (state.tbCurrentPath.length > 0 && !state.tbDeepScan) {
+        crumbEl.classList.remove('hidden');
+        crumbEl.innerHTML = `
+          <button type="button" onclick="window.NyuksApp.navigateTBBreadcrumb(-1)" class="text-cyan-300 hover:text-white flex items-center gap-1">
+            <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+            <span>Root</span>
+          </button>
+          ${state.tbCurrentPath
+            .map(
+              (c, idx) => `
+            <span class="text-slate-400">/</span>
+            <button type="button" onclick="window.NyuksApp.navigateTBBreadcrumb(${idx})" class="${idx === state.tbCurrentPath.length - 1 ? 'text-white font-bold' : 'text-cyan-300 hover:text-white'}">
+              ${escapeHTML(c.name)}
+            </button>
+          `
+            )
+            .join('')}
+        `;
+        if (window.lucide) window.lucide.createIcons({ nodes: [crumbEl] });
+      } else {
+        crumbEl.classList.add('hidden');
+      }
+    }
+
+    if (folders.length > 0) {
+      foldersGrid.classList.remove('hidden');
+      foldersGrid.innerHTML = folders
+        .map(
+          (f) => `
+        <button
+          type="button"
+          onclick="window.NyuksApp.openTBFolder('${f.id}')"
+          class="lg-droplet rounded-2xl p-4 text-left flex items-center justify-between gap-3 w-full"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-300/30 flex items-center justify-center text-amber-300 shrink-0">
+              <i data-lucide="folder" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs sm:text-sm font-bold text-white truncate">${escapeHTML(f.name)}</p>
+              <span class="text-[11px] font-mono text-slate-300/80">${escapeHTML(f.sizeLabel)}</span>
+            </div>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-cyan-300 shrink-0"></i>
+        </button>
+      `
+        )
+        .join('');
+      if (window.lucide) window.lucide.createIcons({ nodes: [foldersGrid] });
+    } else {
+      foldersGrid.classList.add('hidden');
+      foldersGrid.innerHTML = '';
+    }
+
+    if (files.length === 0) {
+      filesGrid.innerHTML = `
+        <div class="md:col-span-2 lg-droplet rounded-3xl p-6 text-center text-xs text-slate-300/80 space-y-2">
+          <i data-lucide="folder-open" class="w-7 h-7 text-cyan-300 mx-auto"></i>
+          <p>${folders.length > 0 ? 'Pilih folder di atas atau klik "Scan Semua Folder" untuk melihat seluruh file.' : 'Tidak ada file yang cocok dengan filter pencarianmu.'}</p>
+        </div>
+      `;
+      if (window.lucide) window.lucide.createIcons({ nodes: [filesGrid] });
+      return;
+    }
+
+    filesGrid.innerHTML = files
+      .map((item) => {
+        const canStream = item.fileType === 'video' || item.fileType === 'audio';
+        const hasSecondUrl = item.directUrl && item.fastUrl && item.directUrl !== item.fastUrl;
+        return `
+        <div class="tb-file-card lg-droplet rounded-3xl p-4 flex flex-col justify-between gap-4">
+          <div class="flex gap-3.5 items-start">
+            <div class="tb-thumb-wrap w-24 h-24 shrink-0 flex items-center justify-center bg-gradient-to-br ${item.bgClass}">
+              ${
+                item.thumb
+                  ? `<img src="${escapeHTML(item.thumb)}" alt="Preview" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />`
+                  : ''
+              }
+              <div class="${item.thumb ? 'hidden ' : ''}flex flex-col items-center justify-center gap-1 ${item.colorClass}">
+                <i data-lucide="${item.icon}" class="w-7 h-7"></i>
+              </div>
+              <span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-slate-950/80 border border-white/15 text-[9px] font-mono text-white">
+                ${escapeHTML(item.qualityBadge)}
+              </span>
+            </div>
+
+            <div class="flex-1 min-w-0 space-y-2">
+              <h4 class="font-display font-bold text-xs sm:text-sm text-white break-words line-clamp-2">${escapeHTML(item.name)}</h4>
+              <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                <span class="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200">${escapeHTML(item.sizeLabel)}</span>
+                ${item.duration ? `<span class="px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200">${escapeHTML(item.duration)}</span>` : ''}
+                ${item.folderPath ? `<span class="px-2 py-0.5 rounded-full bg-white/10 text-slate-200 truncate max-w-[160px]">${escapeHTML(item.folderPath)}</span>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+            ${
+              canStream
+                ? `<button type="button" id="btnStream_${item.id}" onclick="window.NyuksApp.openTBPlayer('${item.id}')" class="lg-droplet px-3.5 py-2 rounded-full text-xs font-semibold text-cyan-200 flex items-center gap-1.5">
+                    <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                    <span>Stream</span>
+                  </button>`
+                : ''
+            }
+            <button type="button" id="btnDl_${item.id}" onclick="window.NyuksApp.triggerTBDownload('${item.id}', 'fast')" class="lg-btn-primary px-4 py-2 text-xs flex-1">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Fast Download</span>
+            </button>
+            ${
+              hasSecondUrl
+                ? `<button type="button" onclick="window.NyuksApp.triggerTBDownload('${item.id}', 'direct')" class="lg-droplet px-3 py-2 rounded-full text-xs font-semibold text-white flex items-center gap-1" title="Link Mirror Alternatif">
+                    <i data-lucide="hard-drive-download" class="w-3.5 h-3.5 text-emerald-300"></i>
+                    <span>Mirror</span>
+                  </button>`
+                : ''
+            }
+            <button type="button" onclick="window.NyuksApp.copyTBLink('${item.id}')" class="lg-droplet w-8 h-8 rounded-full flex items-center justify-center text-slate-200 shrink-0" title="Salin Direct Link">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `;
+      })
+      .join('');
+    if (window.lucide) window.lucide.createIcons({ nodes: [filesGrid] });
+  }
+
+  function renderTBFallbackBridge(parsed, errors) {
+    const resBox = document.getElementById('tbResultContainer');
+    const foldersGrid = document.getElementById('tbFoldersGrid');
+    const filesGrid = document.getElementById('tbFilesGrid');
+    const crumbEl = document.getElementById('tbBreadcrumbBar');
+    const fallbackBox = document.getElementById('tbFallbackBox');
+    const metaEl = document.getElementById('tbResultMeta');
+    const srcEl = document.getElementById('tbSourceBadge');
+    if (!resBox || !fallbackBox) return;
+
+    resBox.classList.remove('hidden');
+    if (crumbEl) crumbEl.classList.add('hidden');
+    if (foldersGrid) foldersGrid.classList.add('hidden');
+    if (filesGrid) filesGrid.innerHTML = '';
+    if (metaEl) metaEl.textContent = `Share ID: ${parsed.shortCode}`;
+    if (srcEl) srcEl.textContent = 'DIRECT BRIDGE';
+
+    fallbackBox.classList.remove('hidden');
+    fallbackBox.innerHTML = `
+      <div class="lg-droplet rounded-3xl p-5 sm:p-6 border border-amber-400/35 space-y-4">
+        <div class="flex items-start gap-3">
+          <div class="lg-droplet w-10 h-10 rounded-2xl flex items-center justify-center text-amber-300 shrink-0">
+            <i data-lucide="shield-alert" class="w-5 h-5"></i>
+          </div>
+          <div class="space-y-1">
+            <h4 class="font-display font-bold text-base text-white">Server Publik Sedang Sibuk / Rate-Limited</h4>
+            <p class="text-xs text-slate-300/85 leading-relaxed">
+              Semua server gratis sedang padat atau dibatasi sementara oleh TeraBox. Kamu tetap bisa memutar/mengakses file langsung lewat jembatan resmi di bawah ini atau pasang Custom Cloudflare Worker milikmu.
+            </p>
+          </div>
+        </div>
+
+        <div class="lg-droplet rounded-2xl p-3 text-[11px] font-mono text-slate-300 break-all">
+          ${escapeHTML(parsed.canonicalUrl)}
+        </div>
+
+        <div class="flex flex-wrap gap-2.5">
+          <a href="${escapeHTML(parsed.embedUrl)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" class="lg-btn-primary px-4 py-2.5 text-xs">
+            <i data-lucide="play-circle" class="w-4 h-4"></i>
+            <span>Buka Player Embed TeraBox</span>
+          </a>
+          <a href="${escapeHTML(parsed.mirrorUrl)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" class="lg-droplet px-4 py-2.5 rounded-full text-xs font-semibold text-white flex items-center gap-1.5">
+            <i data-lucide="external-link" class="w-3.5 h-3.5 text-cyan-300"></i>
+            <span>Buka Mirror 1024terabox</span>
+          </a>
+          <button type="button" onclick="window.NyuksApp.toggleTBCustomApi()" class="lg-droplet px-4 py-2.5 rounded-full text-xs font-semibold text-cyan-200 flex items-center gap-1.5">
+            <i data-lucide="server-cog" class="w-3.5 h-3.5"></i>
+            <span>Atur Custom Worker</span>
+          </button>
+        </div>
+
+        ${
+          errors && errors.length > 0
+            ? `<p class="text-[11px] font-mono text-slate-400">Catatan teknis: ${escapeHTML(errors.slice(0, 2).join(' | '))}</p>`
+            : ''
+        }
+      </div>
+    `;
+    if (window.lucide) window.lucide.createIcons({ nodes: [fallbackBox] });
+  }
+
+  async function fetchTeraBox() {
+    const input = document.getElementById('tbUrlInput');
+    const pwdInput = document.getElementById('tbPwdInput');
+    const btn = document.getElementById('btnTBDownload');
+    const loadingBox = document.getElementById('tbLoadingBox');
+    const loadingSub = document.getElementById('tbLoadingSub');
+    const resBox = document.getElementById('tbResultContainer');
+
+    const raw = input ? input.value : '';
+    const manualPwd = pwdInput ? pwdInput.value : '';
+    const parsed = parseTeraBoxUrl(raw, manualPwd);
+
+    if (!parsed) {
+      showToast('Masukkan link TeraBox yang valid (terabox.com, 1024tera.com, terabox.app, dll)!', 'warning');
+      return;
+    }
+
+    state.tbLastParsed = parsed;
+    state.tbRootItems = [];
+    state.tbItemMap = {};
+    state.tbIdCounter = 0;
+    state.tbCurrentPath = [];
+    state.tbDeepScan = false;
+    state.tbFilterQuery = '';
+
+    const searchInput = document.getElementById('tbSearchInput');
+    if (searchInput) searchInput.value = '';
+    const deepBtn = document.getElementById('btnTBDeepScan');
+    if (deepBtn) deepBtn.classList.remove('lg-droplet-active');
+
+    if (resBox) resBox.classList.add('hidden');
+    if (loadingBox) loadingBox.classList.remove('hidden');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Memproses...</span>`;
+      if (window.lucide) window.lucide.createIcons({ nodes: [btn] });
+    }
+
+    const servers = getTBServerList(state.tbServer);
+    const errors = [];
+    let resolved = null;
+
+    for (const srv of servers) {
+      if (loadingSub) loadingSub.textContent = `Menghubungi ${srv.label}...`;
+      try {
+        resolved = await srv.run(parsed);
+        if (resolved && resolved.items && resolved.items.length > 0) break;
+      } catch (err) {
+        errors.push(`${srv.label}: ${err.message || 'Gagal'}`);
+      }
+    }
+
+    if (loadingBox) loadingBox.classList.add('hidden');
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `<i data-lucide="cloud-download" class="w-4 h-4"></i><span>Download</span>`;
+      if (window.lucide) window.lucide.createIcons({ nodes: [btn] });
+    }
+
+    if (resolved && resolved.items && resolved.items.length > 0) {
+      state.tbRootItems = resolved.items;
+      state.tbActiveSource = resolved.source;
+      if (resBox) resBox.classList.remove('hidden');
+      renderTeraBoxView();
+
+      const allFiles = collectAllTBFiles(resolved.items);
+      const totalBytes = allFiles.reduce((acc, f) => acc + (f.sizeBytes || 0), 0);
+      saveTBHistory({
+        shortCode: parsed.shortCode,
+        url: parsed.canonicalUrl,
+        title: (allFiles[0] && allFiles[0].name) || (resolved.items[0] && resolved.items[0].name) || `Share ${parsed.shortCode}`,
+        fileCount: allFiles.length,
+        totalSize: totalBytes > 0 ? formatBytes(totalBytes) : (allFiles[0] ? allFiles[0].sizeLabel : ''),
+        source: resolved.source,
+        time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+      });
+
+      showToast(`Berhasil mengekstrak ${allFiles.length || resolved.items.length} item dari TeraBox!`, 'success');
+    } else {
+      renderTBFallbackBridge(parsed, errors);
+      showToast('Server publik sedang sibuk. Gunakan opsi Player Embed / Custom Worker di bawah.', 'warning');
+    }
+  }
+
+  function triggerNoReferrerDownload(url) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.referrerPolicy = 'no-referrer';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  async function triggerTBDownload(itemId, kind = 'fast') {
+    const item = state.tbItemMap[itemId];
+    if (!item) return;
+
+    let url = kind === 'direct' ? item.directUrl || item.fastUrl : item.fastUrl || item.directUrl;
+    if (!url) {
+      const btn = document.getElementById(`btnDl_${itemId}`);
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Menyiapkan...</span>`;
+        if (window.lucide) window.lucide.createIcons({ nodes: [btn] });
+      }
+      url = await resolveHnnFileUrl(item);
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="download" class="w-3.5 h-3.5"></i><span>Fast Download</span>`;
+        if (window.lucide) window.lucide.createIcons({ nodes: [btn] });
+      }
+    }
+
+    if (!url) {
+      showToast('Direct link belum tersedia dari server ini. Coba ganti server atau gunakan Embed.', 'warning');
+      return;
+    }
+
+    triggerNoReferrerDownload(url);
+    showToast(`Membuka unduhan: ${item.name}`, 'success');
+  }
+
+  async function copyTBLink(itemId) {
+    const item = state.tbItemMap[itemId];
+    if (!item) return;
+    let url = item.fastUrl || item.directUrl || item.streamUrl;
+    if (!url) url = await resolveHnnFileUrl(item);
+    if (!url) {
+      showToast('Direct link belum tersedia untuk disalin.', 'warning');
+      return;
+    }
+    navigator.clipboard.writeText(url).then(() => {
+      showToast('Direct download link disalin ke clipboard!', 'success');
+    });
+  }
+
+  async function openTBPlayer(itemId) {
+    const item = state.tbItemMap[itemId];
+    if (!item) return;
+
+    let streamUrl = item.streamUrl || item.fastUrl || item.directUrl;
+    if (!streamUrl) {
+      const btn = document.getElementById(`btnStream_${itemId}`);
+      if (btn) btn.disabled = true;
+      streamUrl = await resolveHnnFileUrl(item);
+      if (btn) btn.disabled = false;
+    }
+
+    if (!streamUrl) {
+      showToast('Stream URL tidak tersedia. Coba buka Player Eksternal.', 'warning');
+      return;
+    }
+
+    const titleEl = document.getElementById('tbPlayerTitle');
+    const badgeEl = document.getElementById('tbPlayerBadge');
+    const videoEl = document.getElementById('tbHtml5Video');
+    const qBar = document.getElementById('tbQualityBar');
+    const dlLink = document.getElementById('tbModalDownloadLink');
+    const embedLink = document.getElementById('tbModalEmbedLink');
+
+    if (titleEl) titleEl.textContent = item.name;
+    if (badgeEl) badgeEl.textContent = `${item.qualityBadge} • ${item.sizeLabel}`;
+    if (dlLink) dlLink.href = item.fastUrl || item.directUrl || streamUrl;
+    if (embedLink) {
+      embedLink.href = (state.tbLastParsed && state.tbLastParsed.embedUrl) || 'https://terabox.com';
+    }
+
+    const qualities = item.qualities && item.qualities.length > 0 ? item.qualities : [{ label: 'Stream HD', url: streamUrl }];
+    if (qBar) {
+      qBar.innerHTML = qualities
+        .map(
+          (q, idx) => `
+        <button
+          type="button"
+          onclick="window.NyuksApp.switchTBPlayerQuality('${item.id}', ${idx}, this)"
+          class="tb-q-btn lg-droplet ${idx === 0 ? 'lg-droplet-active' : ''} px-3 py-1 rounded-full text-[11px] font-mono text-white"
+        >
+          ${escapeHTML(q.label)}
+        </button>
+      `
+        )
+        .join('');
+    }
+
+    if (videoEl) {
+      videoEl.src = qualities[0].url;
+      videoEl.playbackRate = 1;
+      videoEl.play().catch(() => {});
+    }
+
+    document.querySelectorAll('.tb-speed-btn').forEach((b, i) => {
+      b.classList.toggle('lg-droplet-active', i === 0);
+    });
+
+    openModal('tbVideoModal');
+  }
+
+  function switchTBPlayerQuality(itemId, idx, btnEl) {
+    const item = state.tbItemMap[itemId];
+    const videoEl = document.getElementById('tbHtml5Video');
+    if (!item || !videoEl || !item.qualities || !item.qualities[idx]) return;
+
+    const currentTime = videoEl.currentTime || 0;
+    const wasPaused = videoEl.paused;
+    videoEl.src = item.qualities[idx].url;
+    videoEl.addEventListener(
+      'loadedmetadata',
+      () => {
+        if (currentTime > 0 && Number.isFinite(videoEl.duration)) {
+          videoEl.currentTime = Math.min(currentTime, videoEl.duration);
+        }
+        if (!wasPaused) videoEl.play().catch(() => {});
+      },
+      { once: true }
+    );
+
+    document.querySelectorAll('.tb-q-btn').forEach((b) => b.classList.remove('lg-droplet-active'));
+    if (btnEl) btnEl.classList.add('lg-droplet-active');
+  }
+
+  function setTBPlaybackRate(rate, btnEl) {
+    const videoEl = document.getElementById('tbHtml5Video');
+    if (videoEl) videoEl.playbackRate = Number(rate) || 1;
+    document.querySelectorAll('.tb-speed-btn').forEach((b) => b.classList.remove('lg-droplet-active'));
+    if (btnEl) btnEl.classList.add('lg-droplet-active');
+  }
+
+  async function toggleTBPiP() {
+    const videoEl = document.getElementById('tbHtml5Video');
+    if (!videoEl || !document.pictureInPictureEnabled) {
+      showToast('Browser kamu tidak mendukung Picture-in-Picture.', 'warning');
+      return;
+    }
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else await videoEl.requestPictureInPicture();
+    } catch (_) {
+      showToast('Video belum siap untuk mode PiP.', 'info');
+    }
+  }
+
+  function closeTBPlayer() {
+    const videoEl = document.getElementById('tbHtml5Video');
+    if (videoEl) {
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      videoEl.load();
+    }
+    closeModal('tbVideoModal');
+  }
+
+  function getTBHistory() {
+    try {
+      return JSON.parse(localStorage.getItem('nyuks_tb_history') || '[]');
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveTBHistory(entry) {
+    const list = getTBHistory().filter((x) => x.shortCode !== entry.shortCode);
+    list.unshift(entry);
+    localStorage.setItem('nyuks_tb_history', JSON.stringify(list.slice(0, 12)));
+    renderTBHistory();
+  }
+
+  function clearTBHistory() {
+    localStorage.removeItem('nyuks_tb_history');
+    renderTBHistory();
+    showToast('Riwayat link TeraBox dibersihkan.', 'info');
+  }
+
+  function loadTBFromHistory(idx) {
+    const list = getTBHistory();
+    const item = list[idx];
+    const input = document.getElementById('tbUrlInput');
+    if (!item || !input) return;
+    input.value = item.url;
+    updateTBUrlDetector();
+    fetchTeraBox();
+  }
+
+  function copyTBHistoryUrl(idx) {
+    const list = getTBHistory();
+    const item = list[idx];
+    if (!item) return;
+    navigator.clipboard.writeText(item.url).then(() => {
+      showToast('Link TeraBox disalin ke clipboard!', 'success');
+    });
+  }
+
+  function renderTBHistory() {
+    const container = document.getElementById('tbHistoryList');
+    if (!container) return;
+    const list = getTBHistory();
+
+    if (list.length === 0) {
+      container.innerHTML = `
+        <div class="sm:col-span-2 lg:col-span-3 lg-droplet rounded-2xl p-5 text-center text-xs text-slate-300/75 space-y-2">
+          <i data-lucide="inbox" class="w-6 h-6 text-cyan-300 mx-auto"></i>
+          <p>Belum ada riwayat link TeraBox yang diproses di perangkat ini.</p>
+        </div>
+      `;
+      if (window.lucide) window.lucide.createIcons({ nodes: [container] });
+      return;
+    }
+
+    container.innerHTML = list
+      .map(
+        (item, idx) => `
+      <div class="lg-droplet rounded-2xl p-3.5 text-xs space-y-2.5 flex flex-col justify-between">
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-white truncate">${escapeHTML(item.title)}</span>
+            <span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 shrink-0">${item.fileCount || 1} File</span>
+          </div>
+          <div class="flex items-center justify-between text-[11px] font-mono text-slate-300/80">
+            <span class="truncate">${escapeHTML(item.source || 'TeraBox')}</span>
+            <span>${escapeHTML(item.totalSize || item.time || '')}</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="window.NyuksApp.loadTBFromHistory(${idx})" class="lg-btn-primary px-3 py-1.5 text-[11px] flex-1">
+            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            <span>Muat Ulang</span>
+          </button>
+          <button type="button" onclick="window.NyuksApp.copyTBHistoryUrl(${idx})" class="lg-droplet w-8 h-8 rounded-full flex items-center justify-center text-slate-200 shrink-0" title="Salin Link">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+    `
+      )
+      .join('');
+    if (window.lucide) window.lucide.createIcons({ nodes: [container] });
+  }
+
+  function initTeraBoxModule() {
+    const sel = document.getElementById('tbServerSelect');
+    if (sel) sel.value = state.tbServer || 'auto';
+
+    const customInput = document.getElementById('tbCustomApiInput');
+    if (customInput) customInput.value = state.tbCustomApi || '';
+
+    const urlInput = document.getElementById('tbUrlInput');
+    if (urlInput) {
+      urlInput.addEventListener('input', updateTBUrlDetector);
+      urlInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          fetchTeraBox();
+        }
+      });
+    }
+
+    const pwdInput = document.getElementById('tbPwdInput');
+    if (pwdInput) {
+      pwdInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          fetchTeraBox();
+        }
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const modal = document.getElementById('tbVideoModal');
+        if (modal && modal.classList.contains('open')) {
+          closeTBPlayer();
+        }
+      }
+    });
+
+    updateTBUrlDetector();
+    renderTBHistory();
+  }
+
+  /* ------------------------------------------------------------------------
      8. ANIME STATION, CORE AGENTS, ATMOSPHERE PICKER & DRAGGABLE BUBBLE
      ------------------------------------------------------------------------ */
   const ANIME_CATALOG = [
@@ -1350,6 +2623,7 @@
     initDeviceCore();
     initClockAndCountdown();
     renderAMVault();
+    initTeraBoxModule();
     renderAnimeStation();
     renderAgents();
     initCustomBgUploader();
@@ -1398,6 +2672,31 @@
     clearAMVault,
     setTTMode,
     fetchTikTok,
+    setTBServer,
+    toggleTBCustomApi,
+    saveTBCustomApi,
+    resetTBCustomApi,
+    toggleTBPwd,
+    pasteTeraBoxUrl,
+    clearTeraBoxInput,
+    resetTeraBoxResult,
+    filterTBFiles,
+    toggleTBDeepScan,
+    openTBFolder,
+    navigateTBBreadcrumb,
+    fetchTeraBox,
+    triggerTBDownload,
+    copyTBLink,
+    openTBPlayer,
+    switchTBPlayerQuality,
+    setTBPlaybackRate,
+    toggleTBPiP,
+    closeTBPlayer,
+    clearTBHistory,
+    loadTBFromHistory,
+    copyTBHistoryUrl,
+    parseTeraBoxUrl,
+    normalizeTeraBoxPayload,
     selectFeaturedAnime,
     setAtmosphere,
     resetAtmosphere,

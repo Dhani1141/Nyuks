@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nyuk's — AM Generator Pro | Liquid Glass Command Deck</title>
-  <meta name="description" content="Nyuk's Alight Motion Pro Generator, TikTok No-Watermark Downloader, and 10+ Creative Tools in True Liquid Glass UI." />
+  <meta name="description" content="Nyuk's Alight Motion Pro Generator, TikTok No-Watermark Downloader, TeraBox Cloud & Video Downloader, and 10+ Creative Tools in True Liquid Glass UI." />
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -71,7 +71,7 @@
     <div id="loaderSection" class="lg-surface lg-hero-glass max-w-lg w-full p-7 sm:p-9 text-center">
       <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full lg-droplet text-xs font-mono text-cyan-200 mb-6">
         <i data-lucide="sparkles" class="w-3.5 h-3.5 text-cyan-300"></i>
-        <span>NYUK'S LIQUID GLASS ENGINE v11.0</span>
+        <span>NYUK'S LIQUID GLASS ENGINE v12.0</span>
       </div>
 
       <div class="w-20 h-20 mx-auto mb-5 rounded-3xl lg-droplet flex items-center justify-center shadow-lg">
@@ -83,7 +83,7 @@
         Selamat Datang
       </h1>
       <p class="text-sm text-slate-200/80 leading-relaxed mb-7">
-        Platform All-in-One <span class="text-white font-semibold">Alight Motion Pro Generator</span>, TikTok No-WM Downloader, dan 10+ Creative Tools dengan desain <span class="text-cyan-200 font-semibold">3D Optical Liquid Glass</span>.
+        Platform All-in-One <span class="text-white font-semibold">Alight Motion Pro Generator</span>, TikTok &amp; TeraBox Cloud Downloader, dan 10+ Creative Tools dengan desain <span class="text-cyan-200 font-semibold">3D Optical Liquid Glass</span>.
       </p>
 
       <div class="grid grid-cols-3 gap-2.5 mb-7 text-left">
@@ -482,7 +482,7 @@
                 Halo, <span id="heroUsername" class="text-cyan-300">Operator</span>
               </h2>
               <p class="text-xs text-slate-200/80 leading-relaxed mb-5">
-                Selamat datang di dashboard <span class="text-white font-semibold">Nyuk's AM Generator Pro</span>. Semua fitur aktivasi Alight Motion, TikTok Downloader, dan 10 Studio Tools siap digunakan.
+                Selamat datang di dashboard <span class="text-white font-semibold">Nyuk's AM Generator Pro</span>. Semua fitur aktivasi Alight Motion, TikTok &amp; TeraBox Downloader, dan 10 Studio Tools siap digunakan.
               </p>
 
               <!-- 3 Pill Stats -->
@@ -512,7 +512,7 @@
             </div>
 
             <!-- Action Buttons -->
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <button
                 type="button"
                 onclick="window.NyuksApp.switchPage('pageGenerator'); window.NyuksApp.switchGenTab('am');"
@@ -528,6 +528,14 @@
               >
                 <i data-lucide="download" class="w-4 h-4 text-cyan-300"></i>
                 <span>TikTok No-WM</span>
+              </button>
+              <button
+                type="button"
+                onclick="window.NyuksApp.switchPage('pageGenerator'); window.NyuksApp.switchGenTab('tb');"
+                class="lg-droplet rounded-full py-3 px-4 text-xs font-bold text-white flex items-center justify-center gap-2"
+              >
+                <i data-lucide="cloud-download" class="w-4 h-4 text-emerald-300"></i>
+                <span>TeraBox Cloud</span>
               </button>
             </div>
           </div>
@@ -1369,12 +1377,12 @@
               <span>CORE GENERATOR ENGINE</span>
             </p>
             <h2 class="gsap-title font-display text-2xl sm:text-4xl font-bold text-white">
-              Alight Motion Pro &amp; TikTok Hub
+              AM Pro, TikTok &amp; TeraBox Hub
             </h2>
           </div>
 
           <!-- Sub-Tab Pill Switcher -->
-          <div class="lg-droplet p-1.5 rounded-full inline-flex items-center gap-1.5 self-start">
+          <div class="lg-droplet p-1.5 rounded-3xl sm:rounded-full inline-flex flex-wrap items-center gap-1.5 self-start">
             <button
               type="button"
               id="tabBtnAM"
@@ -1392,6 +1400,15 @@
             >
               <i data-lucide="video" class="w-3.5 h-3.5"></i>
               <span>TikTok Downloader</span>
+            </button>
+            <button
+              type="button"
+              id="tabBtnTB"
+              onclick="window.NyuksApp.switchGenTab('tb')"
+              class="px-4 py-2 rounded-full text-xs font-semibold text-slate-200 hover:text-white transition flex items-center gap-1.5"
+            >
+              <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+              <span>TeraBox Downloader</span>
             </button>
           </div>
         </div>
@@ -1640,6 +1657,262 @@
             </div>
 
             <div id="ttResultContainer" class="hidden pt-2"></div>
+          </div>
+        </div>
+
+        <!-- PANEL 3: TERABOX CLOUD & VIDEO DOWNLOADER -->
+        <div id="panelTB" class="space-y-6 hidden">
+          <div class="lg-surface lg-hero-glass p-6 sm:p-8 space-y-5">
+
+            <!-- Header & Multi-Server Engine Controls -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <div class="lg-droplet w-12 h-12 rounded-2xl flex items-center justify-center text-cyan-300 shrink-0">
+                  <i data-lucide="cloud-download" class="w-6 h-6"></i>
+                </div>
+                <div>
+                  <h3 class="font-display text-xl sm:text-2xl font-bold text-white">TeraBox Cloud &amp; Video Downloader</h3>
+                  <p class="text-xs text-slate-300/75">Unduh File, Folder, Arsip ZIP &amp; Streaming Video HD (360p–1080p) Tanpa Login</p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="relative">
+                  <select
+                    id="tbServerSelect"
+                    onchange="window.NyuksApp.setTBServer(this.value)"
+                    aria-label="Pilih Server Resolver TeraBox"
+                    class="lg-input lg-select lg-input-pill px-3.5 py-2 text-xs font-mono w-auto"
+                  >
+                    <option value="auto">Auto Multi-Server (Fallback)</option>
+                    <option value="hnn">Server 1 • Worker Cloud</option>
+                    <option value="siputzx">Server 2 • Siputzx API</option>
+                    <option value="ryzendesu">Server 3 • Ryzendesu Edge</option>
+                    <option value="fasturl">Server 4 • FastURL Node</option>
+                    <option value="vreden">Server 5 • Vreden Mirror</option>
+                    <option value="custom">Custom Worker / API</option>
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  id="btnTBCustomApiToggle"
+                  onclick="window.NyuksApp.toggleTBCustomApi()"
+                  class="lg-droplet w-9 h-9 rounded-full flex items-center justify-center text-cyan-200 shrink-0"
+                  title="Atur Custom API / Cloudflare Worker"
+                >
+                  <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Collapsible Custom Worker / API Endpoint Drawer -->
+            <div id="tbCustomApiBox" class="lg-droplet rounded-2xl p-4 space-y-2.5 hidden">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-mono text-cyan-200 flex items-center gap-1.5">
+                  <i data-lucide="server-cog" class="w-4 h-4"></i>
+                  <span>CUSTOM CLOUDFLARE WORKER / API ENDPOINT</span>
+                </span>
+                <span class="text-[11px] font-mono text-slate-300/75">Gunakan {url} atau {surl}</span>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="tbCustomApiInput"
+                  type="url"
+                  placeholder="https://worker-kamu.workers.dev/api?url={url}"
+                  class="lg-input lg-input-pill px-4 py-2.5 text-xs font-mono flex-1"
+                />
+                <button
+                  type="button"
+                  onclick="window.NyuksApp.saveTBCustomApi()"
+                  class="lg-btn-primary px-4 py-2.5 text-xs shrink-0"
+                >
+                  <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                  <span>Simpan Endpoint</span>
+                </button>
+                <button
+                  type="button"
+                  onclick="window.NyuksApp.resetTBCustomApi()"
+                  class="lg-droplet px-4 py-2.5 rounded-full text-xs font-semibold text-rose-300 shrink-0"
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+
+            <!-- Main URL Input & Paste/Download Controls -->
+            <div class="flex flex-col sm:flex-row gap-3">
+              <div class="relative flex-1">
+                <i data-lucide="link-2" class="w-4 h-4 text-cyan-200/75 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                  id="tbUrlInput"
+                  type="url"
+                  placeholder="Paste link TeraBox di sini (terabox.com, 1024tera.com, terabox.app, terasharelink.com...)"
+                  class="lg-input lg-input-pill pl-11 pr-28 py-3.5 text-sm"
+                />
+                <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                  <button
+                    type="button"
+                    id="btnTBClear"
+                    onclick="window.NyuksApp.clearTeraBoxInput()"
+                    class="lg-droplet w-7 h-7 rounded-full flex items-center justify-center text-slate-300 hover:text-white hidden"
+                    title="Bersihkan Input"
+                  >
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button
+                    type="button"
+                    id="btnTBPaste"
+                    onclick="window.NyuksApp.pasteTeraBoxUrl()"
+                    class="lg-droplet px-3 py-1.5 rounded-full text-xs font-semibold text-cyan-200 flex items-center gap-1"
+                    title="Tempel link dari Clipboard"
+                  >
+                    <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+                    <span>Paste</span>
+                  </button>
+                </div>
+              </div>
+              <button
+                type="button"
+                id="btnTBDownload"
+                onclick="window.NyuksApp.fetchTeraBox()"
+                class="lg-btn-primary px-7 py-3.5 text-sm shrink-0"
+              >
+                <i data-lucide="cloud-download" class="w-4 h-4"></i>
+                <span>Download</span>
+              </button>
+            </div>
+
+            <!-- Optional Password & Live Share ID Detector Row -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onclick="window.NyuksApp.toggleTBPwd()"
+                  class="lg-droplet px-3 py-1.5 rounded-full text-xs font-semibold text-slate-200 flex items-center gap-1.5"
+                >
+                  <i data-lucide="key-round" class="w-3.5 h-3.5 text-amber-300"></i>
+                  <span>+ Password Link (Opsional)</span>
+                </button>
+                <div id="tbPwdWrap" class="hidden">
+                  <input
+                    id="tbPwdInput"
+                    type="text"
+                    maxlength="16"
+                    placeholder="Kode akses (misal: 1234)"
+                    class="lg-input lg-input-pill px-3.5 py-1.5 text-xs font-mono w-44"
+                  />
+                </div>
+              </div>
+              <span id="tbDetectedBadge" class="lg-droplet px-3 py-1 rounded-full text-[11px] font-mono text-slate-300 flex items-center gap-1.5">
+                <i data-lucide="scan-line" class="w-3.5 h-3.5 text-cyan-300"></i>
+                <span>Menunggu link TeraBox</span>
+              </span>
+            </div>
+
+            <!-- Supported Mirror Domains Bar -->
+            <div class="lg-droplet rounded-2xl px-4 py-3 flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-300/85">
+              <span class="text-cyan-200 font-bold flex items-center gap-1.5 mr-1">
+                <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+                <span>MIRROR SUPPORTED:</span>
+              </span>
+              <span class="px-2 py-0.5 rounded-full bg-white/10 text-white">terabox.com</span>
+              <span class="px-2 py-0.5 rounded-full bg-white/10 text-white">1024tera.com</span>
+              <span class="px-2 py-0.5 rounded-full bg-white/10 text-white">terabox.app</span>
+              <span class="px-2 py-0.5 rounded-full bg-white/10 text-white">1024terabox.com</span>
+              <span class="px-2 py-0.5 rounded-full bg-white/10 text-white">terabox.fun</span>
+              <span class="px-2 py-0.5 rounded-full bg-white/10 text-white">terasharelink.com</span>
+              <span class="px-2 py-0.5 rounded-full bg-white/10 text-white">teraboxlinks.com</span>
+              <span class="px-2 py-0.5 rounded-full bg-white/10 text-white">freeterabox.com</span>
+              <span class="px-2 py-0.5 rounded-full bg-white/10 text-white">mirrobox.com</span>
+              <span class="text-cyan-300">+ semua mirror /s/</span>
+            </div>
+
+            <!-- Loading State Panel -->
+            <div id="tbLoadingBox" class="lg-droplet rounded-3xl p-6 text-center space-y-2.5 hidden">
+              <div class="lg-droplet w-12 h-12 rounded-2xl mx-auto flex items-center justify-center text-cyan-300">
+                <i data-lucide="loader-2" class="w-6 h-6 animate-spin"></i>
+              </div>
+              <h4 id="tbLoadingTitle" class="font-display font-bold text-base text-white">Mengekstrak File dari Cloud TeraBox...</h4>
+              <p id="tbLoadingSub" class="text-xs font-mono text-cyan-200/85">Menghubungi server resolver, estimasi 3–15 detik...</p>
+            </div>
+
+            <!-- Dynamic Result Explorer -->
+            <div id="tbResultContainer" class="space-y-4 hidden pt-1">
+              <!-- Results Toolbar -->
+              <div class="lg-droplet rounded-2xl p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span id="tbResultMeta" class="text-xs font-mono font-bold text-white">0 File</span>
+                  <span id="tbSourceBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 font-mono text-[11px]">AUTO</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <div class="relative flex-1 sm:w-52">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-300/75 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input
+                      id="tbSearchInput"
+                      type="text"
+                      oninput="window.NyuksApp.filterTBFiles(this.value)"
+                      placeholder="Cari nama file di dalam link..."
+                      class="lg-input lg-input-pill pl-8 pr-3 py-1.5 text-xs"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    id="btnTBDeepScan"
+                    onclick="window.NyuksApp.toggleTBDeepScan()"
+                    class="lg-droplet px-3.5 py-1.5 rounded-full text-xs font-semibold text-white flex items-center gap-1.5"
+                    title="Scan seluruh isi sub-folder sekaligus"
+                  >
+                    <i data-lucide="folder-search" class="w-3.5 h-3.5 text-cyan-300"></i>
+                    <span>Scan Semua Folder</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="window.NyuksApp.resetTeraBoxResult()"
+                    class="lg-droplet px-3.5 py-1.5 rounded-full text-xs font-semibold text-rose-300 flex items-center gap-1.5"
+                  >
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span>Link Baru</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Folder Breadcrumb Bar -->
+              <div id="tbBreadcrumbBar" class="lg-droplet rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-1.5 text-xs font-mono hidden"></div>
+
+              <!-- Folders Grid -->
+              <div id="tbFoldersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 hidden"></div>
+
+              <!-- Files Grid -->
+              <div id="tbFilesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+              <!-- Direct Bridge Fallback Box -->
+              <div id="tbFallbackBox" class="hidden"></div>
+            </div>
+          </div>
+
+          <!-- Local TeraBox History Vault -->
+          <div class="lg-surface p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <div class="lg-droplet w-10 h-10 rounded-2xl flex items-center justify-center text-cyan-300">
+                  <i data-lucide="history" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h4 class="font-display font-bold text-base text-white">Riwayat Link TeraBox Lokal</h4>
+                  <p class="text-xs text-slate-300/75">100% tersimpan di browser perangkatmu</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onclick="window.NyuksApp.clearTBHistory()"
+                class="text-xs text-rose-300 hover:text-rose-200 font-mono flex items-center gap-1"
+              >
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Reset</span>
+              </button>
+            </div>
+            <div id="tbHistoryList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
           </div>
         </div>
       </section>
@@ -2112,19 +2385,101 @@
     </div>
   </div>
 
+  <!-- Built-in Liquid Glass TeraBox Video Player Modal -->
+  <div id="tbVideoModal" class="lg-modal-backdrop" onclick="if (event.target === this) window.NyuksApp.closeTBPlayer()">
+    <div class="lg-surface lg-hero-glass max-w-3xl w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="lg-droplet w-9 h-9 rounded-2xl flex items-center justify-center text-cyan-300 shrink-0">
+            <i data-lucide="play-circle" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h3 id="tbPlayerTitle" class="font-display text-sm sm:text-base font-bold text-white truncate">TeraBox Video Player</h3>
+            <span id="tbPlayerBadge" class="text-[11px] font-mono text-cyan-200">HD STREAM</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick="window.NyuksApp.closeTBPlayer()"
+          class="lg-droplet w-9 h-9 rounded-full flex items-center justify-center text-slate-200 shrink-0"
+          aria-label="Tutup Video Player"
+        >
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="lg-video-frame aspect-video bg-black relative">
+        <video
+          id="tbHtml5Video"
+          controls
+          playsinline
+          preload="metadata"
+          referrerpolicy="no-referrer"
+          class="w-full h-full object-contain bg-black"
+        ></video>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+        <div id="tbQualityBar" class="flex flex-wrap items-center gap-1.5"></div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="window.NyuksApp.setTBPlaybackRate(1, this)" class="tb-speed-btn lg-droplet lg-droplet-active px-2.5 py-1 rounded-full text-[11px] font-mono text-white">1x</button>
+          <button type="button" onclick="window.NyuksApp.setTBPlaybackRate(1.25, this)" class="tb-speed-btn lg-droplet px-2.5 py-1 rounded-full text-[11px] font-mono text-white">1.25x</button>
+          <button type="button" onclick="window.NyuksApp.setTBPlaybackRate(1.5, this)" class="tb-speed-btn lg-droplet px-2.5 py-1 rounded-full text-[11px] font-mono text-white">1.5x</button>
+          <button type="button" onclick="window.NyuksApp.setTBPlaybackRate(2, this)" class="tb-speed-btn lg-droplet px-2.5 py-1 rounded-full text-[11px] font-mono text-white">2x</button>
+          <button
+            type="button"
+            onclick="window.NyuksApp.toggleTBPiP()"
+            class="lg-droplet px-2.5 py-1 rounded-full text-[11px] font-mono text-cyan-200 flex items-center gap-1"
+            title="Picture-in-Picture"
+          >
+            <i data-lucide="picture-in-picture-2" class="w-3.5 h-3.5"></i>
+            <span>PiP</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-white/10">
+        <a
+          id="tbModalEmbedLink"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          referrerpolicy="no-referrer"
+          class="lg-droplet px-4 py-2 rounded-full text-xs font-semibold text-slate-200 flex items-center gap-1.5"
+        >
+          <i data-lucide="external-link" class="w-3.5 h-3.5 text-cyan-300"></i>
+          <span>Player Eksternal (Embed)</span>
+        </a>
+        <a
+          id="tbModalDownloadLink"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          referrerpolicy="no-referrer"
+          class="lg-btn-primary px-5 py-2 text-xs"
+        >
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Download Video</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
   <!-- System Info Modal -->
   <div id="infoModal" class="lg-modal-backdrop">
     <div class="lg-surface lg-hero-glass max-w-md w-full p-6 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-display text-lg font-bold text-white flex items-center gap-2">
           <i data-lucide="sparkles" class="w-5 h-5 text-cyan-300"></i>
-          <span>Info &amp; Changelog v11.0</span>
+          <span>Info &amp; Changelog v12.0</span>
         </h3>
         <button type="button" onclick="window.NyuksApp.closeModal('infoModal')" class="lg-droplet w-8 h-8 rounded-full flex items-center justify-center text-slate-200">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
       <div class="space-y-2.5 text-xs text-slate-200/85 leading-relaxed">
+        <p>• <span class="text-cyan-300 font-semibold">TeraBox Cloud &amp; Video Downloader:</span> Ekstrak file, folder explorer (Deep Scan), multi-server fallback + Custom Worker API, dan built-in HTML5 Video Player.</p>
         <p>• <span class="text-cyan-300 font-semibold">True Liquid Glass UI:</span> Setiap kartu dilengkapi 3D Specular Rim, SVG Lens Refraction, dan Cursor Glare.</p>
         <p>• <span class="text-cyan-300 font-semibold">GSAP + ScrollTrigger + Lenis:</span> Animasi judul per kata saat discroll, kartu stagger entrance, dan smooth scrolling.</p>
         <p>• <span class="text-cyan-300 font-semibold">Local Canvas HD Studio:</span> iPhone Quote, BRAT, Sertifikat, dan Windows Dialog di-render langsung di browser tanpa ketergantungan API gambar luar yang sering down.</p>
