@@ -38,6 +38,8 @@
     tbActiveSource: '',
     tbLastParsed: null,
     tbMpegtsPlayer: null,
+    tbActivePlayerItemId: '',
+    tbSeekHandler: null,
     btcBasePrice: 104850.0,
     btcChange24h: 2.45,
     btcHistory: [],
@@ -1365,8 +1367,7 @@
       const streamUrl = resolveTBUrl(node.stream_url || node.streamUrl || node.stream || node.play || '');
 
       if (isTsStream && streamUrl) {
-        addQuality(`Stream Preview${streamSizeLabel ? ` (${streamSizeLabel})` : ' (TS)'}`, streamUrl);
-        addQuality('Fast Download', fastUrl || directUrl);
+        addQuality(`HD Stream${streamSizeLabel ? ` (${streamSizeLabel})` : ''}`, streamUrl);
       } else {
         addQuality('Fast Download', fastUrl);
         addQuality('Direct HD', directUrl);
@@ -1396,6 +1397,9 @@
         sizeBytes,
         sizeLabel,
         streamSizeLabel,
+        streamSizeBytes: Number(node.stream_size_bytes) || 0,
+        probedDurationSec: 0,
+        mp4BlobUrl: '',
         isTsStream,
         duration: node.duration || node.length || '',
         qualityBadge: node.resolution || node.quality || (fileType === 'video' && cls.label === 'FILE' ? 'VIDEO' : cls.label),
@@ -1730,10 +1734,22 @@
     updateTBUrlDetector();
   }
 
+  function revokeTBCachedBlobs() {
+    Object.values(state.tbItemMap || {}).forEach((it) => {
+      if (it && it.mp4BlobUrl) {
+        try {
+          URL.revokeObjectURL(it.mp4BlobUrl);
+        } catch (_) {}
+        it.mp4BlobUrl = '';
+      }
+    });
+  }
+
   function resetTeraBoxResult() {
     const resBox = document.getElementById('tbResultContainer');
     const fallbackBox = document.getElementById('tbFallbackBox');
     const search = document.getElementById('tbSearchInput');
+    revokeTBCachedBlobs();
     state.tbRootItems = [];
     state.tbItemMap = {};
     state.tbCurrentPath = [];
@@ -1930,7 +1946,7 @@
             }
             <button type="button" id="btnDl_${item.id}" onclick="window.NyuksApp.triggerTBDownload('${item.id}', 'fast')" class="lg-btn-primary px-4 py-2 text-xs flex-1">
               <i data-lucide="download" class="w-3.5 h-3.5"></i>
-              <span>Fast Download</span>
+              <span>${item.isTsStream || item.fileType === 'video' ? 'Download MP4' : 'Fast Download'}</span>
             </button>
             ${
               hasSecondUrl
@@ -2029,6 +2045,7 @@
       return;
     }
 
+    revokeTBCachedBlobs();
     state.tbLastParsed = parsed;
     state.tbRootItems = [];
     state.tbItemMap = {};
@@ -2096,12 +2113,508 @@
     }
   }
 
-  function triggerNoReferrerDownload(url) {
+  function formatDurationClock(sec) {
+    const total = Math.max(0, Math.round(Number(sec) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  }
+
+  function extractTsPtsSeconds(u8) {
+    const pts = [];
+    if (!u8 || u8.byteLength < 188) return pts;
+
+    let sync = -1;
+    const limit = Math.min(376, u8.byteLength - 188);
+    for (let s = 0; s <= limit; s++) {
+      if (u8[s] === 0x47 && (s + 188 >= u8.byteLength || u8[s + 188] === 0x47)) {
+        sync = s;
+        break;
+      }
+    }
+
+    let i = sync >= 0 ? sync : 0;
+    while (i + 188 <= u8.byteLength) {
+      if (u8[i] !== 0x47) {
+        i += 1;
+        continue;
+      }
+      const pusi = (u8[i + 1] & 0x40) !== 0;
+      if (pusi) {
+        const afc = (u8[i + 3] >> 4) & 0x3;
+        let p = i + 4;
+        if (afc !== 2) {
+          if (afc === 3) p += 1 + u8[p];
+          if (p + 14 < i + 188 && u8[p] === 0 && u8[p + 1] === 0 && u8[p + 2] === 1 && (u8[p + 7] & 0x80)) {
+            const val =
+              (u8[p + 9] & 0x0e) * 536870912 +
+              u8[p + 10] * 4194304 +
+              (u8[p + 11] & 0xfe) * 16384 +
+              u8[p + 12] * 128 +
+              ((u8[p + 13] & 0xfe) >> 1);
+            pts.push(val / 90000);
+          }
+        }
+      }
+      i += 188;
+    }
+    return pts;
+  }
+
+  function probeTsDurationFromBuffers(startU8, endU8) {
+    const p1 = extractTsPtsSeconds(startU8);
+    const p2 = extractTsPtsSeconds(endU8);
+    if (p1.length === 0 || p2.length === 0) return 0;
+    let diff = Math.max(...p2) - Math.min(...p1);
+    if (diff < 0) diff += 8589934592 / 90000;
+    return diff > 0.5 && diff < 86400 ? diff : 0;
+  }
+
+  async function probeTsDurationSec(playUrl, knownBytes = 0) {
+    const PROBE = 131072;
+    const fetchChunk = async (from, to) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      try {
+        const res = await fetch(playUrl, {
+          headers: { Range: `bytes=${from}-${to}` },
+          signal: controller.signal,
+        });
+        if (!res.ok && res.status !== 206) return null;
+        return {
+          u8: new Uint8Array(await res.arrayBuffer()),
+          contentRange: res.headers.get('content-range') || '',
+        };
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    try {
+      if (knownBytes > PROBE * 2) {
+        const [r1, r2] = await Promise.all([
+          fetchChunk(0, PROBE - 1),
+          fetchChunk(knownBytes - PROBE, knownBytes - 1),
+        ]);
+        if (!r1 || !r2) return 0;
+        return probeTsDurationFromBuffers(r1.u8, r2.u8);
+      }
+
+      const r1 = await fetchChunk(0, PROBE - 1);
+      if (!r1) return 0;
+      const crMatch = r1.contentRange.match(/\/(\d+)$/);
+      const total = crMatch ? Number(crMatch[1]) : 0;
+      if (total <= PROBE) return 0;
+      const r2 = await fetchChunk(Math.max(0, total - PROBE), total - 1);
+      if (!r2) return 0;
+      return probeTsDurationFromBuffers(r1.u8, r2.u8);
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function patchMp4InitSegmentDuration(u8, durSec) {
+    if (!u8 || !(durSec > 0)) return u8;
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let mvhdTs = 90000;
+
+    function walk(start, end) {
+      let p = start;
+      while (p + 8 <= end) {
+        const sz = dv.getUint32(p);
+        if (sz < 8 || p + sz > end) break;
+        const tp = String.fromCharCode(u8[p + 4], u8[p + 5], u8[p + 6], u8[p + 7]);
+        if (['moov', 'trak', 'mdia', 'minf', 'stbl', 'mvex'].includes(tp)) {
+          walk(p + 8, p + sz);
+        } else if (tp === 'mvhd') {
+          const v = u8[p + 8];
+          const tsOff = v === 1 ? p + 28 : p + 20;
+          const durOff = v === 1 ? p + 32 : p + 24;
+          if (durOff + 4 <= p + sz) {
+            mvhdTs = dv.getUint32(tsOff) || 90000;
+            if (v === 0) dv.setUint32(durOff, Math.round(durSec * mvhdTs));
+          }
+        } else if (tp === 'tkhd') {
+          const v = u8[p + 8];
+          const durOff = v === 1 ? p + 36 : p + 28;
+          if (durOff + 4 <= p + sz && v === 0) {
+            dv.setUint32(durOff, Math.round(durSec * mvhdTs));
+          }
+        } else if (tp === 'mdhd') {
+          const v = u8[p + 8];
+          const tsOff = v === 1 ? p + 28 : p + 20;
+          const durOff = v === 1 ? p + 32 : p + 24;
+          if (durOff + 4 <= p + sz) {
+            const ts = dv.getUint32(tsOff) || 90000;
+            if (v === 0) dv.setUint32(durOff, Math.round(durSec * ts));
+          }
+        }
+        p += sz;
+      }
+    }
+
+    walk(0, u8.byteLength);
+    return u8;
+  }
+
+  function u32Buf(vals) {
+    const out = new Uint8Array(vals.length * 4);
+    const dv = new DataView(out.buffer);
+    for (let i = 0; i < vals.length; i++) {
+      dv.setUint32(i * 4, vals[i] >>> 0);
+    }
+    return out;
+  }
+
+  function makeMp4Box(type, payloads) {
+    const bodyLen = payloads.reduce((acc, p) => acc + p.byteLength, 0);
+    const out = new Uint8Array(8 + bodyLen);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(0, 8 + bodyLen);
+    for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+    let offset = 8;
+    for (const p of payloads) {
+      out.set(p, offset);
+      offset += p.byteLength;
+    }
+    return out;
+  }
+
+  function readMp4Boxes(u8, start, end) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const list = [];
+    let p = start;
+    while (p + 8 <= end) {
+      const sz = dv.getUint32(p);
+      if (sz < 8 || p + sz > end) break;
+      const tp = String.fromCharCode(u8[p + 4], u8[p + 5], u8[p + 6], u8[p + 7]);
+      list.push({
+        type: tp,
+        start: p,
+        end: p + sz,
+        body: u8.subarray(p + 8, p + sz),
+        raw: u8.subarray(p, p + sz),
+      });
+      p += sz;
+    }
+    return list;
+  }
+
+  function defragmentToStandardMp4(initSegU8, dataSegsU8) {
+    const initBoxes = readMp4Boxes(initSegU8, 0, initSegU8.byteLength);
+    const ftypBox = initBoxes.find((b) => b.type === 'ftyp');
+    const moovBox = initBoxes.find((b) => b.type === 'moov');
+    if (!ftypBox || !moovBox) throw new Error('Missing ftyp or moov in initSegment');
+
+    const tracks = new Map();
+    for (const seg of dataSegsU8) {
+      const top = readMp4Boxes(seg, 0, seg.byteLength);
+      for (let i = 0; i < top.length; i++) {
+        if (top[i].type !== 'moof') continue;
+        const moof = top[i];
+        const trafs = readMp4Boxes(seg, moof.start + 8, moof.end).filter((b) => b.type === 'traf');
+        for (const traf of trafs) {
+          const tb = readMp4Boxes(seg, traf.start + 8, traf.end);
+          const tfhd = tb.find((b) => b.type === 'tfhd');
+          const trun = tb.find((b) => b.type === 'trun');
+          if (!tfhd || !trun) continue;
+
+          const dvH = new DataView(tfhd.body.buffer, tfhd.body.byteOffset, tfhd.body.byteLength);
+          const hFlags = (tfhd.body[1] << 16) | (tfhd.body[2] << 8) | tfhd.body[3];
+          const tid = dvH.getUint32(4);
+          let ho = 8;
+          if (hFlags & 0x01) ho += 8;
+          if (hFlags & 0x02) ho += 4;
+          const defDur = hFlags & 0x08 ? dvH.getUint32(ho) : 0;
+          if (hFlags & 0x08) ho += 4;
+          const defSz = hFlags & 0x10 ? dvH.getUint32(ho) : 0;
+          if (hFlags & 0x10) ho += 4;
+          const defFl = hFlags & 0x20 ? dvH.getUint32(ho) : 0;
+
+          const dvR = new DataView(trun.body.buffer, trun.body.byteOffset, trun.body.byteLength);
+          const rVer = trun.body[0];
+          const rFlags = (trun.body[1] << 16) | (trun.body[2] << 8) | trun.body[3];
+          const count = dvR.getUint32(4);
+          let ro = 8;
+          let dataOff = 0;
+          if (rFlags & 0x01) {
+            dataOff = dvR.getInt32(ro);
+            ro += 4;
+          }
+          let firstSampleFlags = defFl;
+          const hasFirstSampleFlags = (rFlags & 0x04) !== 0;
+          if (hasFirstSampleFlags) {
+            firstSampleFlags = dvR.getUint32(ro);
+            ro += 4;
+          }
+
+          if (!tracks.has(tid)) tracks.set(tid, { samples: [], chunks: [], offsetInPayload: 0 });
+          const trk = tracks.get(tid);
+
+          let totalBytes = 0;
+          for (let k = 0; k < count; k++) {
+            const dur = rFlags & 0x100 ? dvR.getUint32(ro) : defDur;
+            if (rFlags & 0x100) ro += 4;
+            const sz = rFlags & 0x200 ? dvR.getUint32(ro) : defSz;
+            if (rFlags & 0x200) ro += 4;
+            const fl = rFlags & 0x400 ? dvR.getUint32(ro) : (k === 0 && hasFirstSampleFlags ? firstSampleFlags : defFl);
+            if (rFlags & 0x400) ro += 4;
+            let cto = 0;
+            if (rFlags & 0x800) {
+              cto = rVer === 0 ? dvR.getUint32(ro) : dvR.getInt32(ro);
+              ro += 4;
+            }
+            trk.samples.push({
+              dur: dur || 1024,
+              sz,
+              sync: (fl & 0x00010000) === 0,
+              cto,
+            });
+            totalBytes += sz;
+          }
+          const payStart = moof.start + dataOff;
+          trk.chunks.push(seg.subarray(payStart, payStart + totalBytes));
+        }
+      }
+    }
+
+    const orderedTrackChunks = [];
+    let totalPayloadBytes = 0;
+    for (const trk of tracks.values()) {
+      trk.offsetInPayload = totalPayloadBytes;
+      for (const ch of trk.chunks) {
+        orderedTrackChunks.push(ch);
+        totalPayloadBytes += ch.byteLength;
+      }
+    }
+
+    if (totalPayloadBytes === 0) throw new Error('No media payload extracted from segments');
+
+    const moovChildren = readMp4Boxes(initSegU8, moovBox.start + 8, moovBox.end);
+    const mvhdBox = moovChildren.find((b) => b.type === 'mvhd');
+    if (!mvhdBox) throw new Error('Missing mvhd');
+    const dvM = new DataView(mvhdBox.body.buffer, mvhdBox.body.byteOffset, mvhdBox.body.byteLength);
+    const mvhdVer = mvhdBox.body[0];
+    const mvhdTimescale = dvM.getUint32(mvhdVer === 1 ? 20 : 12) || 90000;
+
+    const buildMoov = (mdatDataFileOffset) => {
+      let maxMvhdDur = 0;
+      const rebuiltTraks = [];
+
+      for (const child of moovChildren) {
+        if (child.type !== 'trak') continue;
+        const trakChildren = readMp4Boxes(initSegU8, child.start + 8, child.end);
+        const tkhd = trakChildren.find((b) => b.type === 'tkhd');
+        const mdia = trakChildren.find((b) => b.type === 'mdia');
+        if (!tkhd || !mdia) continue;
+
+        const dvT = new DataView(tkhd.body.buffer, tkhd.body.byteOffset, tkhd.body.byteLength);
+        const tkhdVer = tkhd.body[0];
+        const trackId = dvT.getUint32(tkhdVer === 1 ? 20 : 12);
+        const trk = tracks.get(trackId);
+        if (!trk || trk.samples.length === 0) continue;
+
+        const mdiaChildren = readMp4Boxes(initSegU8, mdia.start + 8, mdia.end);
+        const mdhd = mdiaChildren.find((b) => b.type === 'mdhd');
+        const minf = mdiaChildren.find((b) => b.type === 'minf');
+        if (!mdhd || !minf) continue;
+
+        const dvMd = new DataView(mdhd.body.buffer, mdhd.body.byteOffset, mdhd.body.byteLength);
+        const mdhdVer = mdhd.body[0];
+        const mdhdTs = dvMd.getUint32(mdhdVer === 1 ? 20 : 12) || 90000;
+
+        const minfChildren = readMp4Boxes(initSegU8, minf.start + 8, minf.end);
+        const isVideoTrack = minfChildren.some((b) => b.type === 'vmhd');
+        const stbl = minfChildren.find((b) => b.type === 'stbl');
+        if (!stbl) continue;
+        const stblChildren = readMp4Boxes(initSegU8, stbl.start + 8, stbl.end);
+        const stsd = stblChildren.find((b) => b.type === 'stsd');
+        if (!stsd) continue;
+
+        const totalTrackTicks = trk.samples.reduce((acc, s) => acc + s.dur, 0);
+        const durInMvhd = Math.round((totalTrackTicks / mdhdTs) * mvhdTimescale);
+        if (durInMvhd > maxMvhdDur) maxMvhdDur = durInMvhd;
+
+        const patchedTkhd = new Uint8Array(tkhd.raw);
+        if (tkhdVer === 0) {
+          new DataView(patchedTkhd.buffer).setUint32(8 + 20, durInMvhd);
+        }
+        const patchedMdhd = new Uint8Array(mdhd.raw);
+        if (mdhdVer === 0) {
+          new DataView(patchedMdhd.buffer).setUint32(8 + 16, totalTrackTicks);
+        }
+
+        // stts (run-length encoded sample durations)
+        const sttsEntries = [];
+        for (const s of trk.samples) {
+          if (sttsEntries.length > 0 && sttsEntries[sttsEntries.length - 1][1] === s.dur) {
+            sttsEntries[sttsEntries.length - 1][0] += 1;
+          } else {
+            sttsEntries.push([1, s.dur]);
+          }
+        }
+        const sttsBody = [0, sttsEntries.length];
+        for (const [cnt, d] of sttsEntries) sttsBody.push(cnt, d);
+        const sttsBox = makeMp4Box('stts', [u32Buf(sttsBody)]);
+
+        // ctts (only if non-zero composition offsets)
+        let cttsBox = null;
+        if (trk.samples.some((s) => s.cto !== 0)) {
+          let hasNeg = false;
+          const cttsEntries = [];
+          for (const s of trk.samples) {
+            if (s.cto < 0) hasNeg = true;
+            if (cttsEntries.length > 0 && cttsEntries[cttsEntries.length - 1][1] === s.cto) {
+              cttsEntries[cttsEntries.length - 1][0] += 1;
+            } else {
+              cttsEntries.push([1, s.cto]);
+            }
+          }
+          const cttsBuf = new Uint8Array(8 + cttsEntries.length * 8);
+          const dvC = new DataView(cttsBuf.buffer);
+          dvC.setUint32(0, hasNeg ? 0x01000000 : 0);
+          dvC.setUint32(4, cttsEntries.length);
+          for (let idx = 0; idx < cttsEntries.length; idx++) {
+            dvC.setUint32(8 + idx * 8, cttsEntries[idx][0]);
+            if (hasNeg) dvC.setInt32(8 + idx * 8 + 4, cttsEntries[idx][1]);
+            else dvC.setUint32(8 + idx * 8 + 4, cttsEntries[idx][1]);
+          }
+          cttsBox = makeMp4Box('ctts', [cttsBuf]);
+        }
+
+        // stss (sync samples, video track only)
+        let stssBox = null;
+        if (isVideoTrack) {
+          const syncIndices = [];
+          for (let idx = 0; idx < trk.samples.length; idx++) {
+            if (trk.samples[idx].sync) syncIndices.push(idx + 1);
+          }
+          if (syncIndices.length > 0) {
+            stssBox = makeMp4Box('stss', [u32Buf([0, syncIndices.length, ...syncIndices])]);
+          }
+        }
+
+        // stsc, stsz, stco (1 contiguous chunk per track for fast progressive playback)
+        const stscBox = makeMp4Box('stsc', [u32Buf([0, 1, 1, trk.samples.length, 1])]);
+        const stszBox = makeMp4Box('stsz', [u32Buf([0, 0, trk.samples.length, ...trk.samples.map((s) => s.sz)])]);
+        const stcoBox = makeMp4Box('stco', [u32Buf([0, 1, mdatDataFileOffset + trk.offsetInPayload])]);
+
+        const stblParts = [stsd.raw, sttsBox];
+        if (cttsBox) stblParts.push(cttsBox);
+        if (stssBox) stblParts.push(stssBox);
+        stblParts.push(stscBox, stszBox, stcoBox);
+        const newStbl = makeMp4Box('stbl', stblParts);
+
+        const newMinfParts = minfChildren.filter((b) => b.type !== 'stbl').map((b) => b.raw);
+        newMinfParts.push(newStbl);
+        const newMinf = makeMp4Box('minf', newMinfParts);
+
+        const newMdiaParts = [patchedMdhd];
+        for (const mc of mdiaChildren) {
+          if (mc.type !== 'mdhd' && mc.type !== 'minf') newMdiaParts.push(mc.raw);
+        }
+        newMdiaParts.push(newMinf);
+        const newMdia = makeMp4Box('mdia', newMdiaParts);
+
+        const newTrakParts = [patchedTkhd];
+        for (const tc of trakChildren) {
+          if (tc.type !== 'tkhd' && tc.type !== 'mdia' && tc.type !== 'edts') newTrakParts.push(tc.raw);
+        }
+        newTrakParts.push(newMdia);
+        rebuiltTraks.push(makeMp4Box('trak', newTrakParts));
+      }
+
+      const patchedMvhd = new Uint8Array(mvhdBox.raw);
+      if (mvhdVer === 0) {
+        new DataView(patchedMvhd.buffer).setUint32(8 + 16, maxMvhdDur);
+      }
+      return makeMp4Box('moov', [patchedMvhd, ...rebuiltTraks]);
+    };
+
+    const dryMoov = buildMoov(0);
+    const mdatDataFileOffset = ftypBox.raw.byteLength + dryMoov.byteLength + 8;
+    const finalMoov = buildMoov(mdatDataFileOffset);
+    const mdatHeader = u32Buf([8 + totalPayloadBytes, 0x6d646174]);
+
+    return new Blob([ftypBox.raw, finalMoov, mdatHeader, ...orderedTrackChunks], { type: 'video/mp4' });
+  }
+
+  function convertTsBytesToMp4Blob(tsBytes) {
+    if (!tsBytes || tsBytes.byteLength < 16) {
+      throw new Error('Buffer video kosong.');
+    }
+    if (
+      tsBytes[4] === 0x66 &&
+      tsBytes[5] === 0x74 &&
+      tsBytes[6] === 0x79 &&
+      tsBytes[7] === 0x70
+    ) {
+      return new Blob([tsBytes], { type: 'video/mp4' });
+    }
+    if (typeof window === 'undefined' || !window.muxjs || !window.muxjs.mp4) {
+      throw new Error('mux.js belum tersedia.');
+    }
+
+    const tm = new window.muxjs.mp4.Transmuxer({ keepOriginalTimestamps: false });
+    let initSeg = null;
+    const dataSegs = [];
+
+    tm.on('data', (seg) => {
+      if (!initSeg && seg.initSegment && seg.initSegment.byteLength > 0) {
+        initSeg = new Uint8Array(seg.initSegment);
+      }
+      if (seg.data && seg.data.byteLength > 0) {
+        dataSegs.push(new Uint8Array(seg.data));
+      }
+    });
+
+    tm.push(tsBytes);
+    tm.flush();
+
+    if (!initSeg || dataSegs.length === 0) {
+      throw new Error('Gagal membungkus ulang TS ke MP4.');
+    }
+
+    try {
+      return defragmentToStandardMp4(initSeg, dataSegs);
+    } catch (_) {
+      const dur = probeTsDurationFromBuffers(tsBytes.subarray(0, 131072), tsBytes.subarray(Math.max(0, tsBytes.byteLength - 131072)));
+      const patchedInit = patchMp4InitSegmentDuration(new Uint8Array(initSeg), dur || 0);
+      return new Blob([patchedInit, ...dataSegs], { type: 'video/mp4' });
+    }
+  }
+
+  function setTBDownloadBtnState(itemId, busy, labelText) {
+    const defaultLabel = (() => {
+      const it = state.tbItemMap[itemId];
+      return it && (it.isTsStream || it.fileType === 'video') ? 'Download MP4' : 'Fast Download';
+    })();
+    const iconName = busy ? 'loader-2' : 'download';
+    const spinClass = busy ? ' animate-spin' : '';
+    const html = `<i data-lucide="${iconName}" class="w-3.5 h-3.5${spinClass}"></i><span>${escapeHTML(labelText || defaultLabel)}</span>`;
+
+    const cardBtn = document.getElementById(`btnDl_${itemId}`);
+    if (cardBtn) {
+      cardBtn.disabled = busy;
+      cardBtn.innerHTML = html;
+      if (window.lucide) window.lucide.createIcons({ nodes: [cardBtn] });
+    }
+    if (state.tbActivePlayerItemId === itemId) {
+      const modalBtn = document.getElementById('tbModalDownloadBtn');
+      if (modalBtn) {
+        modalBtn.disabled = busy;
+        modalBtn.innerHTML = html;
+        if (window.lucide) window.lucide.createIcons({ nodes: [modalBtn] });
+      }
+    }
+  }
+
+  function triggerBlobDownload(blobUrl, filename) {
     const a = document.createElement('a');
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.referrerPolicy = 'no-referrer';
+    a.href = blobUrl;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -2113,18 +2626,9 @@
 
     let url = kind === 'direct' ? item.directUrl || item.fastUrl : item.fastUrl || item.directUrl;
     if (!url) {
-      const btn = document.getElementById(`btnDl_${itemId}`);
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Menyiapkan...</span>`;
-        if (window.lucide) window.lucide.createIcons({ nodes: [btn] });
-      }
+      setTBDownloadBtnState(itemId, true, 'Menyiapkan...');
       url = await resolveHnnFileUrl(item);
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = `<i data-lucide="download" class="w-3.5 h-3.5"></i><span>Fast Download</span>`;
-        if (window.lucide) window.lucide.createIcons({ nodes: [btn] });
-      }
+      setTBDownloadBtnState(itemId, false);
     }
 
     if (!url) {
@@ -2132,8 +2636,82 @@
       return;
     }
 
-    triggerNoReferrerDownload(url);
-    showToast(`Membuka unduhan: ${item.name}`, 'success');
+    const shouldConvertMp4 = Boolean(
+      kind === 'fast' &&
+      (item.isTsStream || /\.ts(\?|$)/i.test(url)) &&
+      typeof window !== 'undefined' &&
+      window.muxjs
+    );
+
+    if (!shouldConvertMp4) {
+      triggerNoReferrerDownload(url);
+      showToast(`Membuka unduhan: ${item.name}`, 'success');
+      return;
+    }
+
+    const mp4Name = `${item.name.replace(/\.(ts|m2ts|mkv|flv|webm|avi|mov|mp4)$/i, '')}.mp4`;
+    if (item.mp4BlobUrl) {
+      triggerBlobDownload(item.mp4BlobUrl, mp4Name);
+      showToast(`Mengunduh ${mp4Name}!`, 'success');
+      return;
+    }
+
+    setTBDownloadBtnState(itemId, true, 'Mengunduh 0%...');
+    try {
+      const res = await fetch(url, { referrerPolicy: 'no-referrer' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const total = Number(res.headers.get('content-length')) || item.streamSizeBytes || 0;
+      let tsBytes;
+
+      if (res.body && res.body.getReader) {
+        const reader = res.body.getReader();
+        const chunks = [];
+        let received = 0;
+        let lastPct = -1;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            chunks.push(value);
+            received += value.byteLength;
+            if (total > 0) {
+              const pct = Math.min(99, Math.floor((received / total) * 100));
+              if (pct !== lastPct && pct % 5 === 0) {
+                lastPct = pct;
+                setTBDownloadBtnState(itemId, true, `Mengunduh ${pct}%...`);
+              }
+            }
+          }
+        }
+        tsBytes = new Uint8Array(received);
+        let offset = 0;
+        for (const ch of chunks) {
+          tsBytes.set(ch, offset);
+          offset += ch.byteLength;
+        }
+      } else {
+        tsBytes = new Uint8Array(await res.arrayBuffer());
+      }
+
+      setTBDownloadBtnState(itemId, true, 'Mengemas MP4...');
+      await new Promise((r) => setTimeout(r, 20));
+      const mp4Blob = convertTsBytesToMp4Blob(tsBytes);
+      item.mp4BlobUrl = URL.createObjectURL(mp4Blob);
+      triggerBlobDownload(item.mp4BlobUrl, mp4Name);
+      showToast(`Berhasil! ${mp4Name} siap disimpan (format MP4 asli).`, 'success');
+    } catch (_) {
+      triggerNoReferrerDownload(url);
+      showToast('Konversi langsung terkendala, beralih ke unduhan langsung browser.', 'info');
+    } finally {
+      setTBDownloadBtnState(itemId, false);
+    }
+  }
+
+  function downloadActiveTBModalItem() {
+    if (state.tbActivePlayerItemId) {
+      triggerTBDownload(state.tbActivePlayerItemId, 'fast');
+    }
   }
 
   async function copyTBLink(itemId) {
@@ -2151,6 +2729,11 @@
   }
 
   function destroyTBMpegts() {
+    const videoEl = document.getElementById('tbHtml5Video');
+    if (videoEl && state.tbSeekHandler) {
+      videoEl.removeEventListener('seeking', state.tbSeekHandler);
+      state.tbSeekHandler = null;
+    }
     if (state.tbMpegtsPlayer) {
       try {
         state.tbMpegtsPlayer.pause();
@@ -2162,24 +2745,75 @@
     }
   }
 
-  function playTBStreamUrl(videoEl, item, playUrl) {
+  async function playTBStreamUrl(videoEl, item, playUrl) {
     if (!videoEl || !playUrl) return;
     destroyTBMpegts();
     videoEl.pause();
     videoEl.removeAttribute('src');
     videoEl.load();
 
+    if (item.mp4BlobUrl) {
+      videoEl.src = item.mp4BlobUrl;
+      videoEl.play().catch(() => {});
+      return;
+    }
+
     const needMpegTs = Boolean(item.isTsStream || /\.ts(\?|$)/i.test(playUrl));
     if (needMpegTs && typeof window !== 'undefined' && window.mpegts && window.mpegts.isSupported()) {
+      if (!item.probedDurationSec) {
+        const dur = await probeTsDurationSec(playUrl, item.streamSizeBytes);
+        if (dur > 0) {
+          item.probedDurationSec = dur;
+          item.duration = formatDurationClock(dur);
+          const badgeEl = document.getElementById('tbPlayerBadge');
+          if (badgeEl) {
+            badgeEl.textContent = `${item.qualityBadge} • ${item.sizeLabel} • ${item.duration}`;
+          }
+        }
+      }
+
       const player = window.mpegts.createPlayer(
-        { type: 'mpegts', isLive: false, url: playUrl },
-        { enableWorker: false, lazyLoadMaxDuration: 30, seekType: 'range' }
+        {
+          type: 'mpegts',
+          isLive: false,
+          url: playUrl,
+          filesize: item.streamSizeBytes || undefined,
+          duration: item.probedDurationSec ? Math.round(item.probedDurationSec * 1000) : undefined,
+        },
+        { enableWorker: false, lazyLoad: false, seekType: 'range' }
       );
+
+      if (item.probedDurationSec > 0 && player._msectl && typeof player._msectl.appendInitSegment === 'function') {
+        const origAppendInit = player._msectl.appendInitSegment.bind(player._msectl);
+        const exactDur = item.probedDurationSec;
+        player._msectl.appendInitSegment = function (initSeg, deferred) {
+          if (initSeg && initSeg.data) {
+            patchMp4InitSegmentDuration(new Uint8Array(initSeg.data), exactDur);
+          }
+          const out = origAppendInit(initSeg, deferred);
+          this._requireSetMediaDuration = true;
+          this._pendingMediaDuration = exactDur;
+          if (typeof this._updateMediaSourceDuration === 'function') {
+            this._updateMediaSourceDuration();
+          }
+          return out;
+        };
+      }
+
+      state.tbSeekHandler = () => {
+        if (!state.tbMpegtsPlayer || !videoEl.buffered || videoEl.buffered.length === 0) return;
+        const bufEnd = videoEl.buffered.end(videoEl.buffered.length - 1);
+        if (item.probedDurationSec > 0 && bufEnd < item.probedDurationSec - 1 && videoEl.currentTime > bufEnd) {
+          videoEl.currentTime = Math.max(0, bufEnd - 0.4);
+        }
+      };
+      videoEl.addEventListener('seeking', state.tbSeekHandler);
+
       state.tbMpegtsPlayer = player;
       player.attachMediaElement(videoEl);
       player.load();
       player.on(window.mpegts.Events.ERROR, () => {
-        showToast('Preview stream terkendala. Kamu tetap bisa klik Download Video atau Player Eksternal.', 'warning');
+        showToast('Preview stream terkendala. Kamu tetap bisa klik Download MP4 atau Player Eksternal.', 'warning');
       });
       videoEl.addEventListener(
         'canplay',
@@ -2211,16 +2845,19 @@
       return;
     }
 
+    state.tbActivePlayerItemId = itemId;
+
     const titleEl = document.getElementById('tbPlayerTitle');
     const badgeEl = document.getElementById('tbPlayerBadge');
     const videoEl = document.getElementById('tbHtml5Video');
     const qBar = document.getElementById('tbQualityBar');
-    const dlLink = document.getElementById('tbModalDownloadLink');
     const embedLink = document.getElementById('tbModalEmbedLink');
 
     if (titleEl) titleEl.textContent = item.name;
-    if (badgeEl) badgeEl.textContent = `${item.qualityBadge} • ${item.sizeLabel}`;
-    if (dlLink) dlLink.href = item.fastUrl || item.directUrl || streamUrl;
+    if (badgeEl) {
+      badgeEl.textContent = `${item.qualityBadge} • ${item.sizeLabel}${item.duration ? ` • ${item.duration}` : ''}`;
+    }
+    setTBDownloadBtnState(itemId, false);
     if (embedLink) {
       embedLink.href = (state.tbLastParsed && state.tbLastParsed.embedUrl) || 'https://terabox.com';
     }
@@ -2289,6 +2926,7 @@
 
   function closeTBPlayer() {
     destroyTBMpegts();
+    state.tbActivePlayerItemId = '';
     const videoEl = document.getElementById('tbHtml5Video');
     if (videoEl) {
       videoEl.pause();
@@ -2803,6 +3441,7 @@
     navigateTBBreadcrumb,
     fetchTeraBox,
     triggerTBDownload,
+    downloadActiveTBModalItem,
     copyTBLink,
     openTBPlayer,
     switchTBPlayerQuality,
@@ -2814,6 +3453,9 @@
     copyTBHistoryUrl,
     parseTeraBoxUrl,
     normalizeTeraBoxPayload,
+    convertTsBytesToMp4Blob,
+    probeTsDurationFromBuffers,
+    patchMp4InitSegmentDuration,
     selectFeaturedAnime,
     setAtmosphere,
     resetAtmosphere,

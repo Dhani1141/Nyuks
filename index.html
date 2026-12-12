@@ -39,6 +39,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mux.js/7.0.3/mux.min.js"></script>
 </head>
 <body class="selection:bg-cyan-400/30 selection:text-cyan-100">
 
@@ -2451,17 +2452,15 @@
           <i data-lucide="external-link" class="w-3.5 h-3.5 text-cyan-300"></i>
           <span>Player Eksternal (Embed)</span>
         </a>
-        <a
-          id="tbModalDownloadLink"
-          href="#"
-          target="_blank"
-          rel="noopener noreferrer"
-          referrerpolicy="no-referrer"
+        <button
+          type="button"
+          id="tbModalDownloadBtn"
+          onclick="window.NyuksApp.downloadActiveTBModalItem()"
           class="lg-btn-primary px-5 py-2 text-xs"
         >
           <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span>Download Video</span>
-        </a>
+          <span>Download MP4</span>
+        </button>
       </div>
     </div>
   </div>

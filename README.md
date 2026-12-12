@@ -23,7 +23,7 @@ Platform All-in-One **Alight Motion Pro 3-Step Magic Link Generator**, **TikTok 
   - **Multi-Server Auto-Fallback Engine** + dukungan endpoint **Custom Cloudflare Worker / API** (`{url}` / `{surl}`).
   - Mendukung semua domain mirror TeraBox (`terabox.com`, `1024tera.com`, `terabox.app`, `1024terabox.com`, `terabox.fun`, `terasharelink.com`, `teraboxlinks.com`, dll.) serta link ber-password (`pwd`).
   - **Folder Explorer & Recursive Deep Scan:** Navigasi breadcrumb folder, pencarian file instan, dan pemindaian seluruh sub-folder sekaligus.
-  - **Built-in Liquid Glass Video Player Modal:** Streaming video langsung dengan pengalih kualitas, kontrol kecepatan (`1x`–`2x`), Picture-in-Picture (PiP), serta **Riwayat Link TeraBox Lokal**.
+  - **Built-in Liquid Glass Video Player Modal & Auto `.TS` → `.MP4` Remuxer:** Streaming video langsung (`mpegts.js` + PTS range duration probe), kontrol kecepatan (`1x`–`2x`), Picture-in-Picture (PiP), konversi instan `.ts` ke `.mp4` `faststart` di browser (`mux.js` + ISO-BMFF defragmenter) agar kompatibel di Galeri HP/Alight Motion/CapCut, serta **Riwayat Link TeraBox Lokal**.
 
 ### 3. 10 Creative Tools Studio (Local HTML5 Canvas HD)
 1. **Encryption & Hash Suite:** Base64 Encode/Decode, MD5, SHA256, SHA512, dan ROT13.
